@@ -25,7 +25,9 @@ class Ingredient(Base):
     unit: Mapped[str] = mapped_column(String(20))
     category: Mapped[str] = mapped_column(String(40))
     allergens: Mapped[str] = mapped_column(Text, default='[]')
+    # animal: any animal-derived ingredient (Vegan excludes); meat: meat/poultry/fish (Vegetarian excludes).
     animal: Mapped[bool] = mapped_column(Boolean, default=False)
+    meat: Mapped[bool] = mapped_column(Boolean, default=False)
     price_min: Mapped[float] = mapped_column(Float)
     price_max: Mapped[float] = mapped_column(Float)
     price_raw_unit: Mapped[str] = mapped_column(String(20))

@@ -1,4 +1,6 @@
 const TOKEN_KEY = 'pb-api-token';
+/** Fired when the server rejects a stored token (expired or revoked). */
+export const SESSION_EXPIRED_EVENT = 'pb:session-expired';
 
 type ApiOptions = Omit<RequestInit, 'body'> & { body?: unknown };
 
@@ -31,12 +33,13 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<T>
   const response = await fetch(path, { ...options, headers, body });
   const payload: unknown = await response.json().catch(() => null);
   if (!response.ok) {
-    if (response.status === 401) {
+    if (response.status === 401 && token) {
       try {
         setApiToken(null);
       } catch {
         // Preserve the HTTP authorization error when browser storage is blocked.
       }
+      window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
     }
     const message =
       typeof payload === 'object' &&

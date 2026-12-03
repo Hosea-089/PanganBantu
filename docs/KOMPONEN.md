@@ -100,7 +100,7 @@ File: `src/features/planning/Wizard.tsx`.
 | Ringkasan sebelum perhitungan        | `src/features/planning/components/ReviewStep.tsx`       |
 | Indikator langkah                    | `src/features/planning/components/WizardProgress.tsx`   |
 | Ringkasan di samping formulir        | `src/features/planning/components/WizardAside.tsx`      |
-| Draf lintas halaman dan worker       | `src/features/planning/PlanningProvider.tsx`            |
+| Draf lintas halaman dan optimasi     | `src/features/planning/PlanningProvider.tsx`            |
 
 ```text
 =============================
@@ -180,7 +180,7 @@ src/
     auth/                 # Sesi bertoken dan mode demo
     dashboard/            # Halaman Dapur Saya
     landing/              # Beranda
-    planning/             # Wizard, hasil, resep, kalkulasi, worker, dan tipe
+    planning/             # Wizard, hasil, resep, kalkulasi, AKG, klien optimizer, dan tipe
     pantry/               # Stok demo lokal atau dapur akun dari backend
     preferences/          # Editor preferensi dan draf
     grocery/              # Daftar belanja
@@ -210,10 +210,10 @@ Stylesheet dimuat berurutan: `style.css` → `workspace.css` → `allianz.css` �
 - Biaya, ringkasan harian, stok terpakai, dan status pembelian dihitung dari data sumber. Draf preferensi merupakan isian yang belum disimpan, sehingga sengaja terpisah dari preferensi aktif.
 - Draf wizard dipakai beberapa halaman, termasuk ketika kembali dari hasil yang tidak layak. Draf tersebut berada di provider fitur perencanaan.
 - Akun terdaftar memakai token API; profil dan dapur akun dibaca/disimpan di backend per pemilik. Mode demo tetap memakai `localStorage`. Katalog publik berasal dari database; Node assistant mengambil katalog itu saat startup dan tidak membaca dapur akun dari database.
-- `model.ts` mengekspor modul domain: `catalog.ts`, `calculations.ts`, `generate.ts`, dan `format.ts`. Perhitungan tidak membaca React, DOM, atau penyimpanan.
+- `model.ts` mengekspor modul domain: `catalog.ts`, `calculations.ts`, `akg.ts`, dan `format.ts`. Perhitungan tidak membaca React, DOM, atau penyimpanan. Pemilihan menu dilakukan optimizer CP-SAT di `backend/optimizer.py` melalui `optimize.ts`.
 - React `key` mengikuti identitas data: ID bahan/resep, nama pilihan, URL foto unik, dan tanggal. ESLint menolak `key` yang hilang atau berasal dari indeks array.
-- Belum ada `React.memo`, `useMemo`, atau `useCallback` karena belum ada pengukuran yang membuktikan kebutuhan. Pencarian menu dijalankan di Web Worker agar loop kombinasi tidak memblokir interaksi halaman.
-- Halaman dan dialog memakai `React.lazy`, `Suspense`, keadaan memuat, serta pesan pemulihan jika modul gagal dimuat. Worker dihentikan setelah selesai dan saat provider dibongkar.
+- Belum ada `React.memo`, `useMemo`, atau `useCallback` karena belum ada pengukuran yang membuktikan kebutuhan. Pencarian menu dijalankan di backend sehingga tidak memblokir interaksi halaman.
+- Halaman dan dialog memakai `React.lazy`, `Suspense`, keadaan memuat, serta pesan pemulihan jika modul gagal dimuat. Hasil optimasi diabaikan bila provider sudah dibongkar.
 - Tombol memakai `<button>`; perpindahan halaman memakai tautan. Tab hari mendukung panah, Home, End, serta fokus aktif. Dialog memakai elemen native `<dialog>` dengan fokus terkunci dan Escape. Preferensi reduced motion dihormati.
 - Teks dirender melalui JSX. ESLint menolak `dangerouslySetInnerHTML` dan pelanggaran Hooks; Prettier menjaga format konsisten.
 

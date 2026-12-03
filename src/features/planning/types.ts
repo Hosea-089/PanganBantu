@@ -32,7 +32,10 @@ export interface Ingredient {
   price: [number, number];
   icon: string;
   allergens?: string[];
+  /** Any animal-derived ingredient; excluded for Vegan. */
   animal?: boolean;
+  /** Meat, poultry or fish; excluded for Vegetarian. */
+  meat?: boolean;
   priceSource?: PriceProvenance;
   nutritionSource?: NutritionProvenance;
 }
@@ -68,6 +71,8 @@ export interface PlanForm {
   days: number;
   start: string;
   budget: number;
+  /** AKG reference group id (Permenkes 28/2019) used for the nutrition comparison. */
+  group?: string;
 }
 
 export interface Plan extends PlanForm {
@@ -107,12 +112,21 @@ export interface Calculation {
 }
 
 export type GenerationResult =
-  | { error: 'restrictions'; plan?: never; cheapest?: never; feasible?: never }
-  | { error?: never; plan: Plan; cheapest: Plan; feasible: boolean };
+  | {
+      error: 'restrictions';
+      blockedSlots: number[];
+      plan?: never;
+      cheapest?: never;
+      feasible?: never;
+    }
+  | { error?: never; blockedSlots?: never; plan: Plan; cheapest: Plan; feasible: boolean };
 
-export interface GenerationInput {
-  form: PlanForm;
-  stock: Stock;
-  prefs: Preferences;
-  catalog: Catalog;
-}
+/** Response of POST /api/v1/plans/optimize (menus only; the client prices them). */
+export type OptimizeReply =
+  | { error: 'restrictions'; blockedSlots: number[] }
+  | {
+      error?: never;
+      feasible: boolean;
+      plan: { menu: string[][]; cost: [number, number] };
+      cheapest: { menu: string[][]; cost: [number, number] };
+    };

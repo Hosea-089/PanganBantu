@@ -45,6 +45,7 @@ export function isCatalog(value: unknown): value is Catalog {
       !Array.isArray(ingredient.allergens) ||
       !ingredient.allergens.every((allergen) => typeof allergen === 'string') ||
       typeof ingredient.animal !== 'boolean' ||
+      typeof ingredient.meat !== 'boolean' ||
       !isRecord(nutrition) ||
       !nutritionFields.every((field) => nonnegative(nutrition[field])) ||
       !isRecord(ingredient.priceSource) ||
@@ -125,12 +126,19 @@ export const defaultPrefs: Preferences = {
   diet: 'Bebas',
 };
 
+/** Today's date in the user's time zone, as YYYY-MM-DD. */
+export function today(now = new Date()) {
+  const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
+  return local.toISOString().slice(0, 10);
+}
+
 export const defaultForm: PlanForm = {
   mode: 'Keluarga',
   people: 2,
   days: 3,
-  start: '2026-10-12',
+  start: today(),
   budget: 150000,
+  group: 'p-19-29',
 };
 
 export const demoStock: Stock = {

@@ -25,7 +25,7 @@ pnpm dev
 
 Database lokal memakai SQLite. Untuk MySQL, atur `DATABASE_URL` ke `mysql+pymysql://user:password@host:3306/panganbantu`, lalu jalankan `pnpm db:migrate` dan `pnpm db:seed`. Jangan pakai kredensial produksi untuk demo.
 
-Build: `pnpm build`. Pemeriksaan lengkap: `pnpm check` (frontend dan backend). Uji backend: `pnpm test:backend`. Uji browser desktop/ponsel: `pnpm test:e2e` (Microsoft Edge; Playwright menyiapkan SQLite terpisah).
+Build: `pnpm build`. Pemeriksaan lengkap: `pnpm check` (frontend dan backend). Uji backend dan optimizer: `pnpm test:backend`. Uji browser desktop/ponsel: `pnpm test:e2e` (Microsoft Edge; Playwright menyiapkan SQLite terpisah).
 
 Pilih **Jelajahi demo** untuk rencana lokal, atau daftar memakai email fiktif dan kata sandi minimal 8 karakter. Akun terdaftar memakai sesi JWT dan dapur tersimpan di backend per akun. Prototipe belum disiapkan untuk deployment: gunakan HTTPS, secret JWT yang kuat, dan kontrol operasional produksi.
 
@@ -33,7 +33,7 @@ Pilih **Jelajahi demo** untuk rencana lokal, atau daftar memakai email fiktif da
 
 `GET /api/v1/catalog` menyajikan data publik. `GET/PUT /api/v1/me/kitchen` dan `GET/PATCH /api/auth/me` memerlukan token Bearer serta membatasi data ke pemilik token. Migrasi berada di `migrations/`; `backend.seed` hanya menambahkan data contoh yang belum ada agar perubahan database tetap terjaga.
 
-Katalog memakai ID bahan tetap dari database. Harga minimum/maksimum dihitung dari harga BPS 2025 dan konversi per satuan; API menyertakan kuantitas/satuan referensi, sumber, wilayah, periode observasi, tanggal pembaruan, serta sumber dan faktor konversi. Nutrisi bahan memakai TKPI 2020 dan BDD; nutrisi resep dihitung per porsi. Bahan tanpa harga positif, konversi, nutrisi, atau provenance lengkap—serta resep yang merujuk bahan tersebut—tidak masuk katalog optimizer. Perubahan katalog di database tidak mengubah algoritme Web Worker.
+Katalog memakai ID bahan tetap dari database. Harga minimum/maksimum dihitung dari harga BPS 2025 dan konversi per satuan; API menyertakan kuantitas/satuan referensi, sumber, wilayah, periode observasi, tanggal pembaruan, serta sumber dan faktor konversi. Nutrisi bahan memakai TKPI 2020 dan BDD; nutrisi resep dihitung per porsi. Bahan tanpa harga positif, konversi, nutrisi, atau provenance lengkap—serta resep yang merujuk bahan tersebut—tidak masuk katalog optimizer. Perubahan katalog di database tidak mengubah algoritme optimizer. `POST /api/v1/plans/optimize` (publik, dipakai juga oleh mode demo) menerima peserta, durasi, anggaran, stok, dan preferensi, lalu mengembalikan menu yang direkomendasikan serta alternatif termurah.
 
 ## Asisten kuliner (opsional)
 
@@ -45,7 +45,7 @@ Stok, preferensi, dan anggaran tidak dikirim ke provider. Asisten tidak menilai 
 
 ## Mengubah komponen
 
-Lihat [panduan komponen dan arsitektur](docs/KOMPONEN.md). Halaman/dialog memakai lazy loading; pencarian menu dan optimizer berjalan di Web Worker.
+Lihat [panduan komponen dan arsitektur](docs/KOMPONEN.md). Halaman/dialog memakai lazy loading; optimasi menu berjalan di backend (`backend/optimizer.py`).
 
 ```sh
 pnpm blocks                 # Semua blok komponen
@@ -59,8 +59,10 @@ pnpm blocks planning        # Modul perencanaan
 - Kuantitas resep tersimpan per porsi dan diskalakan sesuai jumlah orang.
 - Stok dialokasikan sekali secara kronologis; hanya kekurangan masuk daftar belanja dan biaya.
 - Harga memakai rentang per satuan; batas atas menentukan kelayakan anggaran.
-- Alternatif termurah dienumerasi berdasarkan distribusi resep per waktu makan, termasuk pemakaian stok bersama. Katalog demo memuat enam resep, bukan seluruh makanan Indonesia.
-- Pantangan, pola makan, dan alergi wajib dikecualikan; favorit hanya preferensi lunak.
+- Optimizer memakai CP-SAT (Google OR-Tools). Variabelnya jumlah penyajian tiap resep per waktu makan; kendalanya satu resep per waktu makan per hari dan pembelian = kebutuhan − stok (tidak negatif). Tahap pertama meminimalkan batas atas biaya; bila masih melebihi anggaran, rencana dinyatakan tidak layak dan alternatif termurah ditampilkan. Bila layak, dalam anggaran optimizer berturut-turut memaksimalkan variasi resep, meratakan pengulangan, mengutamakan bahan disukai, memaksimalkan protein, lalu meminimalkan biaya. Tiap tahap dibatasi 0,8 detik (NFR-001: ≤ 5 detik). Katalog contoh memuat enam resep.
+- Pantangan, pola makan, dan alergi wajib dikecualikan; favorit hanya preferensi lunak. Vegetarian mengecualikan bahan bertanda `meat`; vegan mengecualikan semua bahan bertanda `animal` (termasuk telur).
+- Gizi per orang per hari dibandingkan dengan AKG Permenkes 28/2019 sesuai kelompok umur dan jenis kelamin yang dipilih pada langkah pertama. Ini informasi umum, bukan saran medis.
+- Jika katalog berubah, dapur akun yang merujuk bahan atau resep yang sudah dihapus dibersihkan otomatis saat dimuat. Token yang kedaluwarsa mengarahkan pengguna ke halaman masuk.
 - Centang belanja tidak mengubah stok atau kebutuhan. Pembelian aktual tidak tersedia.
 
 ## Sumber data dan foto

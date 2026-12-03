@@ -11,7 +11,7 @@
     "backend:dev": "pnpm db:migrate && pnpm db:seed && python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000",
     "build": "pnpm typecheck && vite build",
     "test": "tsx --test tests/*.test.ts",
-    "test:backend": "python -m pytest backend/test_api.py",
+    "test:backend": "python -m pytest backend",
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --max-warnings 0",
     "lint:fix": "eslint . --fix",

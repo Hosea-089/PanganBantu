@@ -7,7 +7,7 @@ Infeasible
 
 import { go } from '@/app/navigation';
 import { useKitchen } from '@/features/pantry/kitchen';
-import { calculate, range, rupiah } from '@/features/planning/model';
+import { calculate, range, recipes, rupiah, slots } from '@/features/planning/model';
 import { usePlanning } from '@/features/planning/planning';
 import { PageHeader } from '@/shared/layout/PageHeader';
 import { Badge } from '@/shared/ui/Badge';
@@ -44,7 +44,7 @@ export function Infeasible() {
         </h2>
         <p>
           {failure.error
-            ? 'Kombinasi bahan yang dihindari dan pola makan belum dapat dipenuhi oleh katalog bahan dan resep. Tinjau preferensi atau stok. Alergi Anda tetap dikecualikan.'
+            ? `Tidak ada resep ${failure.blockedSlots.map((s) => slots[s].toLowerCase()).join(', ')} di katalog yang lolos bahan dihindari, pola makan, dan alergi Anda. Longgarkan bahan yang dihindari atau pola makan; alergi tetap selalu dikecualikan.`
             : `Untuk ${form.people} orang selama ${form.days} hari, alternatif termurah dari katalog referensi membutuhkan kisaran berikut setelah memakai stok Anda.`}
         </p>
         {c && (
@@ -91,11 +91,13 @@ export function Infeasible() {
           )}
         </div>
       </div>
-      <Note>
-        “Termurah” berarti kombinasi dengan batas atas biaya belanja terendah dari enam resep
-        katalog yang tersedia, sesuai porsi, stok, dan pengecualian Anda. Harga merupakan estimasi
-        berbasis data referensi, bukan harga toko waktu nyata.
-      </Note>
+      {!failure.error && (
+        <Note>
+          “Termurah” berarti kombinasi dengan batas atas biaya belanja terendah dari{' '}
+          {recipes.length} resep katalog, sesuai porsi, stok, dan pengecualian Anda. Harga merupakan
+          estimasi berbasis data referensi, bukan harga toko waktu nyata.
+        </Note>
+      )}
     </>
   );
 }

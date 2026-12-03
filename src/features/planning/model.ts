@@ -8,4 +8,4 @@ model
 export * from './calculations';
 export * from './catalog';
 export * from './format';
-export * from './generate';
+export * from './akg';

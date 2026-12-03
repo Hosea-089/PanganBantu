@@ -67,10 +67,13 @@ test('pantry validates quantities, updates totals and deletes ingredients', asyn
   await expect(page.getByRole('heading', { name: 'Beras', exact: true })).toHaveCount(0);
 });
 
-test('wizard computes seven days using worker and preserves chosen portions', async ({ page }) => {
+test('wizard plans seven days with the optimizer and explains nutrition against AKG', async ({
+  page,
+}) => {
   await openDemo(page);
   await page.goto('/#/buat-rencana');
   await page.getByRole('spinbutton').fill('3');
+  await page.getByLabel('Acuan kebutuhan gizi (AKG)').selectOption('l-30-49');
   await page.getByRole('button', { name: 'Lanjut', exact: true }).click();
   await page.getByRole('button', { name: '7 hari', exact: true }).click();
   await page.getByLabel(/Total anggaran belanja/).fill('1000000');
@@ -80,6 +83,27 @@ test('wizard computes seven days using worker and preserves chosen portions', as
   await expect(page.getByRole('heading', { name: 'Rencana Makan Anda' })).toBeVisible();
   await expect(page.getByRole('tab')).toHaveCount(7);
   await expect(page.getByText('3 porsi setiap menu')).toBeVisible();
+  await expect(page.getByText('Laki-laki 30–49 tahun')).toBeVisible();
+  await expect(page.getByText(/Energi · \d+% dari 2\.550 kkal/)).toBeVisible();
+  await page.getByText('Mengapa menu ini?').click();
+  await expect(page.getByText(/optimasi CP-SAT/)).toBeVisible();
+});
+
+test('expired account session returns to login with a notice', async ({ page }, testInfo) => {
+  const email = `kedaluwarsa-${testInfo.project.name}@example.com`;
+  await page.goto('/#/daftar');
+  await page.getByLabel('Nama pengguna', { exact: true }).fill(`Sesi ${testInfo.project.name}`);
+  await page.getByLabel('Alamat email', { exact: true }).fill(email);
+  await page.getByLabel('Kata sandi', { exact: true }).fill('contoh123');
+  await page.getByRole('button', { name: 'Daftar Gratis', exact: true }).click();
+  await expect(page.getByRole('heading', { name: /Halo, Sesi/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Lihat contoh' })).toHaveCount(0);
+  await page.evaluate(() => sessionStorage.setItem('pb-api-token', 'expired.token.value'));
+  await page.goto('/#/preferensi');
+  await page.getByRole('button', { name: 'Vegetarian', exact: true }).click();
+  await page.getByRole('button', { name: 'Simpan Preferensi', exact: true }).first().click();
+  await expect(page.getByText('Sesi Anda telah berakhir.', { exact: false })).toBeVisible();
+  await expect(page).toHaveURL(/#\/masuk$/);
 });
 
 test('restrictions remain mandatory and preference draft only saves on request', async ({

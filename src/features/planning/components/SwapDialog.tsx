@@ -18,6 +18,8 @@ export function SwapDialog({ d, s }: { d: number; s: number }) {
   const { plan, setPlan, stock, prefs, setChecked } = useKitchen();
   const { setModal, notify } = useFeedback();
   if (!plan) return null;
+  // An over-budget alternative may still swap to options that do not raise its cost.
+  const limit = Math.max(plan.budget, calculate(plan, stock).max);
   const opts = recipes
     .filter(
       (r) =>
@@ -27,9 +29,10 @@ export function SwapDialog({ d, s }: { d: number; s: number }) {
       const p = structuredClone(plan);
       p.menu[d][s] = r.id;
       const c = calculate(p, stock);
+      if (c.max <= plan.budget) delete p.alternative;
       return { r, p, c };
     })
-    .filter((o) => o.c.max <= plan.budget);
+    .filter((o) => o.c.max <= limit);
   return (
     <Dialog
       title="Pilih menu pengganti"
@@ -37,8 +40,11 @@ export function SwapDialog({ d, s }: { d: number; s: number }) {
       close={() => setModal(null)}
     >
       <Note>
-        Hanya pilihan yang sesuai anggaran, porsi, serta pengecualian rencana dan preferensi terbaru
-        yang ditampilkan. Estimasi seluruh rencana akan dihitung ulang.
+        {limit > plan.budget
+          ? 'Rencana ini masih melebihi anggaran, jadi hanya pilihan yang tidak menaikkan total biaya'
+          : 'Hanya pilihan yang sesuai anggaran'}
+        , porsi, serta pengecualian rencana dan preferensi terbaru yang ditampilkan. Estimasi
+        seluruh rencana akan dihitung ulang.
       </Note>
       {opts.length ? (
         opts.map(({ r, p, c }) => (

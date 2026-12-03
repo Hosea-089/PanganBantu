@@ -7,12 +7,14 @@ App
 
 import { SessionContext } from '@/features/auth/session';
 import type { User } from '@/features/auth/types';
+import type { Plan } from '@/features/planning/types';
 import { KitchenProvider } from '@/features/pantry/KitchenProvider';
 import { kitchenKey } from '@/features/pantry/kitchen';
 import { PlanningProvider } from '@/features/planning/PlanningProvider';
-import { defaultForm, defaultPrefs, demoStock, generate } from '@/features/planning/model';
+import { defaultForm, defaultPrefs, demoStock, today } from '@/features/planning/model';
+import { requestPlan } from '@/features/planning/optimize';
 import { isCatalog, installCatalog } from '@/features/planning/catalog';
-import { api, getApiToken, setApiToken } from '@/shared/api';
+import { api, getApiToken, SESSION_EXPIRED_EVENT, setApiToken } from '@/shared/api';
 import { read, write } from '@/shared/storage/storage';
 import { isSession, isUser } from '@/shared/storage/validators';
 import { FeedbackProvider, ModalProvider } from '@/shared/ui/FeedbackProvider';
@@ -33,6 +35,9 @@ export function App() {
   const [booting, setBooting] = useState(true);
   const [bootError, setBootError] = useState('');
   const [sessionSaveFailed, setSessionSaveFailed] = useState(false);
+  const [sessionExpired, setSessionExpired] = useState(false);
+  const [demoLoading, setDemoLoading] = useState(false);
+  const [demoPlan, setDemoPlan] = useState<Plan | null>(null);
   const user = demoUser ?? remoteUser;
 
   useEffect(() => {
@@ -72,8 +77,19 @@ export function App() {
     };
   }, [attempt]);
 
+  useEffect(() => {
+    const expire = () => {
+      setRemoteUser(null);
+      setSessionExpired(true);
+      go('/masuk');
+    };
+    window.addEventListener(SESSION_EXPIRED_EVENT, expire);
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, expire);
+  }, []);
+
   const setUser: Dispatch<SetStateAction<User | null>> = (next) => {
     const value = typeof next === 'function' ? next(user) : next;
+    if (value) setSessionExpired(false);
     if (value?.demo) {
       try {
         setApiToken(null);
@@ -99,15 +115,31 @@ export function App() {
   };
 
   const demo = () => {
-    const result = generate(defaultForm, demoStock, defaultPrefs);
-    const email = 'demo@panganbantu.local';
-    write(kitchenKey(email, 'stock'), demoStock);
-    write(kitchenKey(email, 'prefs'), defaultPrefs);
-    write(kitchenKey(email, 'plan'), result.plan ?? null);
-    write(kitchenKey(email, 'checked'), {});
-    setUser({ name: 'Sahabat Pangan', email, demo: true });
-    setRevision((value) => value + 1);
-    go('/dashboard');
+    if (demoLoading) return;
+    setDemoLoading(true);
+    void (async () => {
+      let plan = null;
+      try {
+        const result = await requestPlan(
+          { ...defaultForm, start: today() },
+          demoStock,
+          defaultPrefs,
+        );
+        plan = result.plan ?? null;
+      } catch {
+        // The demo still opens; the user can create a plan once the optimizer is reachable.
+      }
+      const email = 'demo@panganbantu.local';
+      write(kitchenKey(email, 'stock'), demoStock);
+      write(kitchenKey(email, 'prefs'), defaultPrefs);
+      write(kitchenKey(email, 'plan'), plan);
+      setDemoPlan(plan);
+      write(kitchenKey(email, 'checked'), {});
+      setUser({ name: 'Sahabat Pangan', email, demo: true });
+      setRevision((value) => value + 1);
+      setDemoLoading(false);
+      go('/dashboard');
+    })();
   };
 
   if (booting)
@@ -129,13 +161,21 @@ export function App() {
   return (
     <SessionContext value={{ user, setUser, demo }}>
       <FeedbackProvider>
+        {sessionExpired && (
+          <Note warning>Sesi Anda telah berakhir. Silakan masuk kembali untuk melanjutkan.</Note>
+        )}
+        {demoLoading && (
+          <p className="loading" role="status">
+            Menyiapkan rencana demo…
+          </p>
+        )}
         {sessionSaveFailed && (
           <Note warning>
             Sesi belum dapat disimpan di peramban. Aktifkan penyimpanan agar sesi tersedia setelah
             halaman dimuat ulang.
           </Note>
         )}
-        <KitchenProvider key={`${user?.email ?? 'guest'}:${revision}`}>
+        <KitchenProvider key={`${user?.email ?? 'guest'}:${revision}`} demoPlan={demoPlan}>
           <ModalProvider>
             <PlanningProvider>
               <Router />

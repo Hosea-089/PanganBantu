@@ -18,6 +18,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
 from .models import Ingredient, Kitchen, Recipe, RecipeIngredient, User
+from .optimizer import PlanRequest, optimize
 
 load_dotenv()
 DATABASE_URL = os.getenv('DATABASE_URL', 'sqlite:///./panganbantu.db')
@@ -141,6 +142,7 @@ class PlanBody(Payload):
     days: int = Field(ge=1, le=7)
     start: date
     budget: float = Field(gt=0, le=9007199254740991)
+    group: str | None = Field(default=None, pattern=r'^[a-z0-9-]{1,24}$')
     menu: list[list[StrictStr]]
     prefs: PreferencesBody
     alternative: bool | None = None
@@ -158,6 +160,35 @@ class PlanBody(Payload):
             raise ValueError('Individual plans must have exactly one person.')
         if len(self.menu) != self.days or any(len(day) != 3 for day in self.menu):
             raise ValueError('Plan menu must contain three meals for every day.')
+        return self
+
+
+class OptimizeBody(Payload):
+    mode: Literal['Individu', 'Keluarga']
+    people: int = Field(ge=1, le=100)
+    days: int = Field(ge=1, le=7)
+    budget: float = Field(gt=0, le=9007199254740991)
+    stock: dict[StrictStr, float]
+    prefs: PreferencesBody
+
+    @field_validator('budget')
+    @classmethod
+    def finite_budget(cls, value: float) -> float:
+        if not math.isfinite(value):
+            raise ValueError('Budget must be finite.')
+        return value
+
+    @field_validator('stock')
+    @classmethod
+    def valid_stock(cls, value: dict[str, float]) -> dict[str, float]:
+        if any(not math.isfinite(quantity) or quantity < 0 for quantity in value.values()):
+            raise ValueError('Stock quantities must be finite and nonnegative.')
+        return value
+
+    @model_validator(mode='after')
+    def individual_is_one_person(self):
+        if self.mode == 'Individu' and self.people != 1:
+            raise ValueError('Individual plans must have exactly one person.')
         return self
 
 
@@ -318,7 +349,13 @@ def valid_catalog_ingredient(item: Ingredient) -> bool:
 def optimizer_ingredients(session: Session):
     records = {}
     for item in session.scalars(select(Ingredient).order_by(Ingredient.name)):
-        if not valid_catalog_ingredient(item) or not isinstance(item.animal, bool):
+        if (
+            not valid_catalog_ingredient(item)
+            or not isinstance(item.animal, bool)
+            or not isinstance(item.meat, bool)
+            # Meat is always an animal product; inconsistent flags would break diet rules.
+            or (item.meat and not item.animal)
+        ):
             continue
         price_min = item.price_min * item.price_to_unit_factor / item.price_reference_quantity
         price_max = item.price_max * item.price_to_unit_factor / item.price_reference_quantity
@@ -368,8 +405,7 @@ def optimizer_recipes(session: Session, ingredient_ids: set[str]):
         records.append((recipe, rows))
     return records
 
-@app.get('/api/v1/catalog')
-def catalog(session: Session = Depends(db)):
+def build_catalog(session: Session) -> dict:
     ingredient_records = optimizer_ingredients(session)
     ingredients = {}
     for ingredient_id, (item, price) in ingredient_records.items():
@@ -381,6 +417,7 @@ def catalog(session: Session = Depends(db)):
             'icon': '',
             'allergens': json.loads(item.allergens),
             'animal': item.animal,
+            'meat': item.meat,
             'nutrition': {field: getattr(item, field) for field in FIELDS},
             'priceSource': {
                 'source': item.price_source,
@@ -428,12 +465,43 @@ def catalog(session: Session = Depends(db)):
                 'image': recipe.image,
                 'time': recipe.time,
                 'servings': recipe.servings,
-                'items': {item.slug: row.quantity for row, item in rows},
+                # Quantities are stored for `servings` portions; the client scales per portion.
+                'items': {item.slug: row.quantity / recipe.servings for row, item in rows},
                 'nutrition': [nutrition[field] for field in FIELDS],
                 'steps': recipe.instructions.split('. '),
             }
         )
     return {'ingredients': ingredients, 'recipes': recipes, 'slots': ['Sarapan', 'Makan Siang', 'Makan Malam']}
+
+
+@app.get('/api/v1/catalog')
+def catalog(session: Session = Depends(db)):
+    return build_catalog(session)
+
+
+@app.post('/api/v1/plans/optimize')
+def optimize_plan(payload: OptimizeBody, session: Session = Depends(db)):
+    data = build_catalog(session)
+    known = set(data['ingredients'])
+    referenced = set(payload.stock) | set(payload.prefs.liked) | set(payload.prefs.avoided)
+    if not referenced.issubset(known):
+        raise HTTPException(422, 'Plan input must use valid catalog ingredient IDs.')
+    result = optimize(
+        data,
+        PlanRequest(
+            people=payload.people,
+            days=payload.days,
+            budget=payload.budget,
+            stock=payload.stock,
+            liked=frozenset(payload.prefs.liked),
+            avoided=frozenset(payload.prefs.avoided),
+            allergies=frozenset(payload.prefs.allergies),
+            diet=payload.prefs.diet,
+        ),
+    )
+    if result.get('error') == 'timeout':
+        raise HTTPException(503, 'Optimizer did not finish in time. Try again.')
+    return result
 
 
 @app.get('/api/v1/me/kitchen')
@@ -476,8 +544,9 @@ def put_kitchen(payload: KitchenBody, user: User = Depends(auth), session: Sessi
                 for slot, recipe_id in enumerate(day)
             ):
                 raise HTTPException(422, 'Plan recipes must match their meal slots.')
-        if plan.get('alternative') is None:
-            plan.pop('alternative', None)
+        for optional in ('alternative', 'group'):
+            if plan.get(optional) is None:
+                plan.pop(optional, None)
     kitchen = session.scalar(select(Kitchen).where(Kitchen.user_id == user.id))
     values = {
         key: json.dumps(data[key], separators=(',', ':'))

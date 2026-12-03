@@ -1,29 +1,38 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  akgGroup,
   allowed,
+  averageNutrition,
   calculate,
+  dailyNutrition,
   defaultForm,
   defaultPrefs,
   demoStock,
-  generate as generateRaw,
-  getRecipe,
   ingredients,
-  recipes,
+  nutrient,
+  today,
 } from '../src/features/planning/model';
 import { installCatalog } from '../src/features/planning/catalog';
+import type { Plan, Recipe } from '../src/features/planning/types';
 import { testCatalog } from './catalog-fixture';
 
 installCatalog(testCatalog);
 
-function generate(...args: Parameters<typeof generateRaw>) {
-  const result = generateRaw(...args);
-  if (result.error) throw new Error(result.error);
-  return result;
-}
+// Plan generation is tested against the CP-SAT optimizer in backend/test_optimizer.py.
+const plan = (overrides: Partial<Plan> = {}): Plan => ({
+  ...defaultForm,
+  prefs: defaultPrefs,
+  menu: [
+    ['nasi-telur', 'tahu', 'ayam'],
+    ['bubur-sayur', 'sup-telur', 'tempe-bayam'],
+    ['nasi-telur', 'tahu', 'tempe-bayam'],
+  ],
+  ...overrides,
+});
 
 test('daily, meal and grocery totals agree; stock is never counted twice', () => {
-  const p = generate(defaultForm, demoStock, defaultPrefs).plan,
+  const p = plan(),
     c = calculate(p, demoStock);
   for (const key of ['min', 'max'] as const)
     assert.equal(
@@ -37,12 +46,11 @@ test('daily, meal and grocery totals agree; stock is never counted twice', () =>
     assert.equal(l.min, Math.round(l.buy * ingredients[l.id].price[0]));
     assert.equal(l.max, Math.round(l.buy * ingredients[l.id].price[1]));
   }
-  assert.ok(c.max <= p.budget);
 });
+
 test('scaled portions exactly scale total ingredients', () => {
-  const p = generate({ ...defaultForm, people: 1 }, {}, defaultPrefs).plan;
-  const a = calculate(p),
-    b = calculate({ ...p, people: 4 });
+  const a = calculate(plan({ people: 1 })),
+    b = calculate(plan({ people: 4 }));
   for (let i = 0; i < a.lines.length; i++) {
     assert.equal(a.lines[i].need * 4, b.lines[i].need);
     assert.equal(b.lines[i].max, Math.round(b.lines[i].buy * ingredients[b.lines[i].id].price[1]));
@@ -50,68 +58,36 @@ test('scaled portions exactly scale total ingredients', () => {
   // Rounding happens per ingredient, so scaled totals may differ by under 2 Rupiah per line.
   assert.ok(Math.abs(a.max * 4 - b.max) < 2 * a.lines.length);
 });
-test('mandatory allergens and animal products are filtered', () => {
-  const prefs = { ...defaultPrefs, allergies: ['Telur', 'Gluten'], diet: 'Vegan' };
-  const result = generate({ ...defaultForm, days: 7, budget: 1000000 }, demoStock, prefs);
-  assert.ok(!result.error);
-  for (const id of result.plan.menu.flat()) assert.ok(allowed(getRecipe(id), prefs));
+
+test('diet rules come from ingredient data, not hard-coded IDs', () => {
+  const custom = (items: Record<string, number>): Recipe => ({
+    ...testCatalog.recipes[0],
+    id: 'x',
+    items,
+  });
+  const egg = custom({ beras: 100, telur: 1 });
+  const fish = custom({ beras: 100, ikan: 80 });
+  const veggie = custom({ beras: 100, wortel: 50 });
+  const prefs = (diet: string) => ({ ...defaultPrefs, diet });
+  assert.equal(allowed(egg, prefs('Vegetarian')), true);
+  assert.equal(allowed(egg, prefs('Vegan')), false);
+  assert.equal(allowed(fish, prefs('Vegetarian')), false);
+  assert.equal(allowed(veggie, prefs('Vegan')), true);
+  assert.equal(allowed(egg, { ...defaultPrefs, allergies: ['Telur'] }), false);
+  assert.equal(allowed(veggie, { ...defaultPrefs, avoided: ['wortel'] }), false);
 });
-test('avoiding all rice makes the catalogue infeasible without relaxing restrictions', () => {
-  assert.equal(
-    generateRaw(defaultForm, {}, { ...defaultPrefs, avoided: ['beras'] }).error,
-    'restrictions',
-  );
-});
-test('tiny budget is marked infeasible and the alternative remains over budget', () => {
-  const result = generate({ ...defaultForm, budget: 1 }, demoStock, defaultPrefs);
-  assert.equal(result.feasible, false);
-  assert.ok(calculate(result.cheapest, demoStock).max > 1);
-});
-test('minimum-cost search matches exhaustive two-day enumeration', () => {
-  const form = { ...defaultForm, days: 2 },
-    result = generate(form, demoStock, defaultPrefs);
-  const options = [0, 1, 2].map((s) => recipes.filter((r) => r.slot === s).map((r) => r.id));
-  let min = Infinity;
-  for (const a of options[0])
-    for (const b of options[1])
-      for (const c of options[2])
-        for (const d of options[0])
-          for (const e of options[1])
-            for (const f of options[2])
-              min = Math.min(
-                min,
-                calculate(
-                  {
-                    ...form,
-                    menu: [
-                      [a, b, c],
-                      [d, e, f],
-                    ],
-                    prefs: defaultPrefs,
-                  },
-                  demoStock,
-                ).max,
-              );
-  assert.equal(calculate(result.cheapest, demoStock).max, min);
-});
+
 test('surplus pantry cannot make purchases negative', () => {
   const stock = Object.fromEntries(Object.keys(ingredients).map((id) => [id, 100000]));
-  const c = calculate(generate(defaultForm, stock, defaultPrefs).plan, stock);
+  const c = calculate(plan(), stock);
   assert.equal(c.min, 0);
   assert.equal(c.max, 0);
   assert.ok(c.lines.every((l) => l.buy === 0));
 });
-test('all durations produce exactly three meals daily', () => {
-  for (let days = 1; days <= 7; days++) {
-    const result = generate({ ...defaultForm, days }, demoStock, defaultPrefs);
-    assert.equal(result.plan.menu.length, days);
-    assert.ok(result.plan.menu.every((day) => day.length === 3));
-  }
-});
 
 test('fractional pantry quantities preserve integer Rupiah totals', () => {
   const stock = { beras: 175.13, wortel: 33.33, tahu: 3.17 };
-  const c = calculate(generate(defaultForm, stock, defaultPrefs).plan, stock);
+  const c = calculate(plan(), stock);
   for (const key of ['min', 'max'] as const) {
     assert.ok(Number.isInteger(c[key]));
     assert.equal(
@@ -123,8 +99,24 @@ test('fractional pantry quantities preserve integer Rupiah totals', () => {
       c.lines.reduce((n, l) => n + l[key], 0),
     );
   }
-  for (const l of c.lines) {
-    assert.equal(l.min, Math.round(l.buy * ingredients[l.id].price[0]));
-    assert.equal(l.max, Math.round(l.buy * ingredients[l.id].price[1]));
-  }
+});
+
+test('nutrition per participant sums the three meals and compares with AKG', () => {
+  const p = plan();
+  assert.deepEqual(dailyNutrition(p, 0), [300, 12, 60, 6, 9]);
+  assert.deepEqual(averageNutrition(p), [300, 12, 60, 6, 9]);
+  assert.equal(akgGroup('l-19-29').values[0], 2650);
+  // values follow Recipe.nutrition order: energy, protein, carbohydrate, fat, fiber.
+  assert.deepEqual(akgGroup('p-19-29').values, [2250, 60, 360, 65, 32]);
+  assert.equal(akgGroup('unknown').id, 'p-19-29');
+});
+
+test('nutrition values are rounded for display', () => {
+  assert.equal(nutrient(410.600308, 0), '411 kkal');
+  assert.equal(nutrient(14.760824799999998, 1), '14,8 g');
+});
+
+test('default start date is today, not a fixed date', () => {
+  assert.equal(today(new Date(2026, 11, 3, 23, 30)), '2026-12-03');
+  assert.equal(defaultForm.start, today());
 });

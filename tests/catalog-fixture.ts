@@ -9,6 +9,7 @@ const ingredients: Record<string, Ingredient> = {
     price: [1500, 2000],
     icon: '',
     allergens: ['Telur'],
+    animal: true,
   },
   tahu: {
     name: 'Tahu putih',
@@ -30,6 +31,16 @@ const ingredients: Record<string, Ingredient> = {
   bayam: { name: 'Bayam', unit: 'g', category: 'Sayuran', price: [0.01, 0.02], icon: '' },
   kol: { name: 'Kol', unit: 'g', category: 'Sayuran', price: [0.01, 0.02], icon: '' },
   kentang: { name: 'Kentang', unit: 'g', category: 'Sayuran', price: [0.02, 0.03], icon: '' },
+  ikan: {
+    name: 'Ikan',
+    unit: 'g',
+    category: 'Protein',
+    price: [0.05, 0.06],
+    icon: '',
+    allergens: ['Ikan'],
+    animal: true,
+    meat: true,
+  },
 };
 
 const recipe = (id: string, name: string, slot: number, items: Record<string, number>): Recipe => ({

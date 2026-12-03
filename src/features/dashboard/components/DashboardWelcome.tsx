@@ -75,10 +75,13 @@ export function DashboardWelcome({ plan, calc }: { plan: Plan | null; calc: Calc
                 Buat Rencana Makan
                 <ArrowUpRight size={16} />
               </Btn>
-              <button className="text-link" onClick={demo}>
-                Lihat contoh
-                <ArrowRight size={14} />
-              </button>
+              {/* Opening the demo signs out a registered account, so only demo users see it. */}
+              {user.demo && (
+                <button className="text-link" onClick={demo}>
+                  Lihat contoh
+                  <ArrowRight size={14} />
+                </button>
+              )}
             </div>
           )}
         </div>

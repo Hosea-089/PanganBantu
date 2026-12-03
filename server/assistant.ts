@@ -36,7 +36,6 @@ const UNSUPPORTED_TOPICS: Record<string, true> = {
   alergi: true,
   alergen: true,
   anggaran: true,
-  aman: true,
   biaya: true,
   diabetes: true,
   gizi: true,

@@ -18,8 +18,8 @@ export function allowed(recipe: Recipe, prefs: Preferences) {
   return Object.keys(recipe.items).every((id) => {
     const isAvoided = prefs.avoided.includes(id);
     const hasAllergen = (ingredients[id].allergens || []).some((a) => prefs.allergies.includes(a));
-    const violatesVegetarian = prefs.diet === 'Vegetarian' && ingredients[id].animal;
-    const violatesVegan = prefs.diet === 'Vegan' && (ingredients[id].animal || id === 'telur');
+    const violatesVegetarian = prefs.diet === 'Vegetarian' && !!ingredients[id].meat;
+    const violatesVegan = prefs.diet === 'Vegan' && !!ingredients[id].animal;
 
     return !isAvoided && !hasAllergen && !violatesVegetarian && !violatesVegan;
   });

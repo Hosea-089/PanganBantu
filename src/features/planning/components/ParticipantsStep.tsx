@@ -5,6 +5,7 @@ ParticipantsStep
 =============================
 */
 
+import { akgGroups, defaultAkgGroup } from '@/features/planning/akg';
 import { usePlanning } from '@/features/planning/planning';
 import type { PlanForm } from '@/features/planning/types';
 import { Note } from '@/shared/ui/Note';
@@ -58,6 +59,24 @@ export function ParticipantsStep({ error }: { error: string }) {
           {form.mode === 'Individu'
             ? 'Mode individu otomatis menggunakan 1 peserta.'
             : 'Masukkan jumlah orang dalam bilangan bulat, termasuk Anda.'}
+        </small>
+      </label>
+      <label className="field">
+        <span>Acuan kebutuhan gizi (AKG)</span>
+        <select
+          value={form.group ?? defaultAkgGroup}
+          onChange={(e) => set('group', e.target.value)}
+        >
+          {akgGroups.map((g) => (
+            <option key={g.id} value={g.id}>
+              {g.label}
+            </option>
+          ))}
+        </select>
+        <small>
+          Kelompok umur dan jenis kelamin dipakai untuk membandingkan gizi per porsi dengan Angka
+          Kecukupan Gizi (Permenkes 28/2019). Untuk keluarga, pilih anggota yang paling sering
+          diperhatikan. Ini bukan saran medis.
         </small>
       </label>
       <Note>

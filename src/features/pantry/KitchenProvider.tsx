@@ -7,10 +7,19 @@ KitchenProvider
 
 import { useSession } from '@/features/auth/session';
 import { api } from '@/shared/api';
-import { defaultForm, defaultPrefs, demoStock, generate } from '@/features/planning/model';
+import { defaultPrefs, demoStock } from '@/features/planning/model';
 import type { Plan, Preferences, ShoppingChecks, Stock } from '@/features/planning/types';
 import { useSaved } from '@/shared/storage/useSaved';
-import { isChecks, isPrefs, isSavedPlan, isStock } from '@/shared/storage/validators';
+import {
+  isChecks,
+  isPrefs,
+  isSavedPlan,
+  isStock,
+  sanitizeChecks,
+  sanitizePlan,
+  sanitizePrefs,
+  sanitizeStock,
+} from '@/shared/storage/validators';
 import { isRecord } from '@/shared/typeguards';
 import { Note } from '@/shared/ui/Note';
 import {
@@ -47,21 +56,31 @@ function isKitchenData(value: unknown): value is KitchenData {
   );
 }
 
+/** Repair kitchen data that refers to catalog entries which no longer exist. */
+function sanitizeKitchen(value: unknown): KitchenData | null {
+  if (!isRecord(value)) return null;
+  return {
+    stock: sanitizeStock(value.stock),
+    prefs: sanitizePrefs(value.prefs),
+    plan: sanitizePlan(value.plan),
+    checked: sanitizeChecks(value.checked),
+  };
+}
+
 function LocalKitchenProvider({
   user,
+  demoPlan,
   children,
 }: {
   user: { email: string; demo?: boolean } | null;
+  demoPlan: Plan | null;
   children: ReactNode;
 }) {
   const key = (name: string) => kitchenKey(user?.email ?? 'guest', name);
   const stock = useSaved<Stock>(key('stock'), user?.demo ? demoStock : {}, isStock);
   const prefs = useSaved(key('prefs'), defaultPrefs, isPrefs);
-  const plan = useSaved<Plan | null>(
-    key('plan'),
-    () => (user?.demo ? (generate(defaultForm, demoStock, defaultPrefs).plan ?? null) : null),
-    isSavedPlan,
-  );
+  // When browser storage is blocked, the freshly optimized demo plan still shows from memory.
+  const plan = useSaved<Plan | null>(key('plan'), user?.demo ? demoPlan : null, isSavedPlan);
   const checked = useSaved<ShoppingChecks>(key('checked'), {}, isChecks);
   const failed = stock.saveFailed || prefs.saveFailed || plan.saveFailed || checked.saveFailed;
   return (
@@ -95,6 +114,7 @@ function RemoteKitchenProvider({ children }: { children: ReactNode }) {
   const writes = useRef(Promise.resolve());
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [saveFailed, setSaveFailed] = useState(false);
+  const [repaired, setRepaired] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const mounted = useRef(true);
 
@@ -105,9 +125,13 @@ function RemoteKitchenProvider({ children }: { children: ReactNode }) {
       setStatus('loading');
       try {
         const value: unknown = await api('/api/v1/me/kitchen');
-        if (!isKitchenData(value)) throw new Error('Data dapur dari server tidak valid.');
+        const kitchen = isKitchenData(value) ? value : sanitizeKitchen(value);
+        if (!kitchen) throw new Error('Data dapur dari server tidak valid.');
         if (active) {
-          setState({ kitchen: value, revision: 0 });
+          // revision 1 saves the repaired data back so the server stops returning stale entries.
+          const stale = kitchen !== value;
+          setState({ kitchen, revision: stale ? 1 : 0 });
+          setRepaired(stale);
           setStatus('ready');
         }
       } catch {
@@ -179,6 +203,12 @@ function RemoteKitchenProvider({ children }: { children: ReactNode }) {
         setChecked: update('checked'),
       }}
     >
+      {repaired && (
+        <Note warning>
+          Katalog bahan atau resep berubah. Data dapur yang tidak lagi tersedia telah dihapus; buat
+          rencana baru bila rencana sebelumnya tidak tampil.
+        </Note>
+      )}
       {saveFailed && (
         <Note warning>
           Perubahan dapur belum tersimpan di server. Coba ubah kembali setelah koneksi pulih.
@@ -189,12 +219,18 @@ function RemoteKitchenProvider({ children }: { children: ReactNode }) {
   );
 }
 
-export function KitchenProvider({ children }: { children: ReactNode }) {
+export function KitchenProvider({
+  children,
+  demoPlan = null,
+}: {
+  children: ReactNode;
+  demoPlan?: Plan | null;
+}) {
   const { user } = useSession();
   return user && !user.demo ? (
     <RemoteKitchenProvider key={user.email}>{children}</RemoteKitchenProvider>
   ) : (
-    <LocalKitchenProvider user={user} key={user?.email ?? 'guest'}>
+    <LocalKitchenProvider user={user} demoPlan={demoPlan} key={user?.email ?? 'guest'}>
       {children}
     </LocalKitchenProvider>
   );

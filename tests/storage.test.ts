@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { defaultForm, defaultPrefs, demoStock, generate } from '../src/features/planning/model';
+import { defaultForm, defaultPrefs } from '../src/features/planning/model';
+import type { Plan } from '../src/features/planning/types';
 import {
   isAccounts,
   isChecks,
@@ -8,6 +9,9 @@ import {
   isPrefs,
   isSavedPlan,
   isStock,
+  sanitizePlan,
+  sanitizePrefs,
+  sanitizeStock,
 } from '../src/shared/storage/validators';
 import { read, write } from '../src/shared/storage/storage';
 import { migrateLegacyKitchen } from '../src/shared/storage/migrate';
@@ -16,6 +20,16 @@ import { installCatalog } from '../src/features/planning/catalog';
 import { testCatalog } from './catalog-fixture';
 
 installCatalog(testCatalog);
+
+const savedPlan = (): Plan => ({
+  ...defaultForm,
+  days: 2,
+  prefs: defaultPrefs,
+  menu: [
+    ['nasi-telur', 'tahu', 'ayam'],
+    ['bubur-sayur', 'sup-telur', 'tempe-bayam'],
+  ],
+});
 
 function mockStorage() {
   const values = new Map<string, string>();
@@ -83,17 +97,36 @@ test('input validation rejects invalid calendar dates, out-of-range days and inv
     false,
   );
   assert.equal(isPrefs({ ...defaultPrefs, avoided: ['unknown'] }), false);
-  assert.throws(() => generate({ ...defaultForm, days: 1000 }, {}, defaultPrefs));
+  assert.equal(isPlanForm({ ...defaultForm, group: 'not-a-group' }), false);
+  assert.equal(isPlanForm({ ...defaultForm, group: 'l-30-49' }), true);
 });
 
 test('saved plans must match recipe slots and duration', () => {
-  const result = generate(defaultForm, demoStock, defaultPrefs);
-  assert.ok(result.plan);
+  const result = { plan: savedPlan() };
   assert.ok(isSavedPlan(result.plan));
   assert.equal(isSavedPlan({ ...result.plan, menu: [['missing']] }), false);
   const wrongSlot = structuredClone(result.plan);
   wrongSlot.menu[0].reverse();
   assert.equal(isSavedPlan(wrongSlot), false);
+});
+
+test('stale kitchen data is repaired instead of rejected wholesale', () => {
+  assert.deepEqual(sanitizeStock({ beras: 10, removed: 5, telur: 1.5 }), { beras: 10 });
+  assert.deepEqual(
+    sanitizePrefs({
+      liked: ['tempe', 'removed'],
+      avoided: [],
+      allergies: ['Telur', 'x'],
+      diet: 'Keto',
+    }),
+    { liked: ['tempe'], avoided: [], allergies: ['Telur'], diet: 'Bebas' },
+  );
+  const p = savedPlan();
+  assert.deepEqual(sanitizePlan({ ...p, prefs: { ...p.prefs, liked: ['removed'] } }), {
+    ...p,
+    prefs: { ...p.prefs, liked: [] },
+  });
+  assert.equal(sanitizePlan({ ...p, menu: [['removed-recipe', 'tahu', 'ayam']] }), null);
 });
 
 test('legacy migration is scoped to the current account and never overwrites scoped data', () => {

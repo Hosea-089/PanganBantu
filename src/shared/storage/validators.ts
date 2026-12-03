@@ -6,7 +6,8 @@ validators
 */
 
 import type { Account, User } from '@/features/auth/types';
-import { ingredients, recipes } from '@/features/planning/catalog';
+import { isAkgGroup } from '@/features/planning/akg';
+import { defaultPrefs, ingredients, recipes } from '@/features/planning/catalog';
 import type { Plan, PlanForm, Preferences, ShoppingChecks, Stock } from '@/features/planning/types';
 import { isRecord } from '../typeguards';
 export { isRecord };
@@ -96,7 +97,8 @@ export function isPlanForm(v: unknown): v is PlanForm {
     v.budget <= Number.MAX_SAFE_INTEGER &&
     date !== null &&
     !Number.isNaN(date.getTime()) &&
-    date.toISOString().slice(0, 10) === v.start
+    date.toISOString().slice(0, 10) === v.start &&
+    (v.group === undefined || isAkgGroup(v.group))
   );
 }
 
@@ -119,6 +121,41 @@ export function isPlan(v: unknown): v is Plan {
 export function isSavedPlan(v: unknown): v is Plan | null {
   return v === null || isPlan(v);
 }
+const ALLERGIES = ['Telur', 'Kedelai', 'Gluten', 'Susu', 'Kacang tanah', 'Ikan', 'Kerang'];
+
+/** Keep the valid parts of saved preferences, e.g. after an ingredient left the catalog. */
+export function sanitizePrefs(v: unknown): Preferences {
+  if (!isRecord(v)) return structuredClone(defaultPrefs);
+  const known = (list: unknown) => (strings(list) ? list.filter(knownIngredient) : []);
+  return {
+    liked: known(v.liked),
+    avoided: known(v.avoided),
+    allergies: strings(v.allergies) ? v.allergies.filter((a) => ALLERGIES.includes(a)) : [],
+    diet: ['Bebas', 'Vegetarian', 'Vegan'].includes(String(v.diet)) ? String(v.diet) : 'Bebas',
+  };
+}
+
+export function sanitizeStock(v: unknown): Stock {
+  if (!isRecord(v)) return {};
+  const stock: Stock = {};
+  for (const [id, q] of Object.entries(v)) if (isStock({ [id]: q })) stock[id] = q as number;
+  return stock;
+}
+
+export function sanitizeChecks(v: unknown): ShoppingChecks {
+  if (!isRecord(v)) return {};
+  const checks: ShoppingChecks = {};
+  for (const [id, c] of Object.entries(v)) if (isChecks({ [id]: c })) checks[id] = c as boolean;
+  return checks;
+}
+
+/** A saved plan stays usable only if every recipe still exists; otherwise it is dropped. */
+export function sanitizePlan(v: unknown): Plan | null {
+  if (!isRecord(v)) return null;
+  const plan = { ...v, prefs: sanitizePrefs(v.prefs) };
+  return isPlan(plan) ? plan : null;
+}
+
 export function isChecks(v: unknown): v is ShoppingChecks {
   return (
     isRecord(v) &&

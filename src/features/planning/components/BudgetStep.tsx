@@ -5,7 +5,7 @@ BudgetStep
 =============================
 */
 
-import { dateLabel, rupiah } from '@/features/planning/model';
+import { dateLabel, rupiah, today } from '@/features/planning/model';
 import { usePlanning } from '@/features/planning/planning';
 import type { PlanForm } from '@/features/planning/types';
 import { Wallet } from 'lucide-react';
@@ -40,6 +40,7 @@ export function BudgetStep({ error }: { error: string }) {
         <input
           type="date"
           lang="id-ID"
+          min={today()}
           value={form.start}
           onChange={(e) => set('start', e.target.value)}
         />

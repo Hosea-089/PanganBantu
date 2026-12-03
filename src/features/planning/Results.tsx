@@ -32,6 +32,8 @@ import { ArrowRight, Package, RefreshCw, ShoppingBasket, Users, Wallet } from 'l
 import { useState } from 'react';
 import { RecipeAssistant } from './RecipeAssistant';
 import { DailyCostSummary } from './components/DailyCostSummary';
+import { NutritionSummary } from './components/NutritionSummary';
+import { PlanExplanation } from './components/PlanExplanation';
 
 export function Results() {
   const { plan, stock, prefs } = useKitchen();
@@ -116,6 +118,7 @@ export function Results() {
         <Stat title="Anggaran Anda" value={rupiah(plan.budget)} icon={Wallet} />
         <Stat title="Hemat dari stok dapur" value={range(c.savedMin, c.savedMax)} icon={Package} />
       </div>
+      <PlanExplanation plan={plan} calc={c} />
       <DayTabs plan={plan} day={day} setDay={setDay} />
       <section id="day-panel" role="tabpanel" aria-labelledby={`day-tab-${day}`} tabIndex={0}>
         <div className="result-heading">
@@ -133,9 +136,9 @@ export function Results() {
         </div>
         <MealCarousel key={dateLabel(plan.start, day)} d={day} plan={plan} calc={c} />
       </section>
+      <NutritionSummary plan={plan} day={day} />
       <Note>
-        Nilai gizi merupakan informasi perkiraan per porsi, bukan target gizi atau saran medis. Stok
-        dipakai berurutan dari awal rencana; biaya harian dapat berbeda karena alokasi stok.
+        Stok dipakai berurutan dari awal rencana; biaya harian dapat berbeda karena alokasi stok.
       </Note>
       <DailyCostSummary plan={plan} calc={c} />
       <RecipeAssistant plan={plan} selectedDay={day} />

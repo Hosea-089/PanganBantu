@@ -9,6 +9,7 @@ import { isPlanForm } from '@/shared/storage/validators';
 import { go } from '@/app/navigation';
 import { useKitchen } from '@/features/pantry/kitchen';
 import { Pantry } from '@/features/pantry/Pantry';
+import { today } from '@/features/planning/model';
 import { usePlanning } from '@/features/planning/planning';
 import { PreferenceEditor } from '@/features/preferences/PreferenceEditor';
 import { PageHeader } from '@/shared/layout/PageHeader';
@@ -35,6 +36,7 @@ export function Wizard() {
     if (step === 2) {
       if (!isPlanForm({ ...form, budget: 1 }))
         return setError('Pilih tanggal mulai dan durasi yang valid.');
+      if (form.start < today()) return setError('Tanggal mulai tidak boleh sebelum hari ini.');
       if (
         !Number.isFinite(form.budget) ||
         form.budget <= 0 ||

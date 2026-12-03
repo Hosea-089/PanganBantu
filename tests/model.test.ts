@@ -120,3 +120,28 @@ test('default start date is today, not a fixed date', () => {
   assert.equal(today(new Date(2026, 11, 3, 23, 30)), '2026-12-03');
   assert.equal(defaultForm.start, today());
 });
+
+test('ingredient categories come from catalog data, including new ones', async () => {
+  const { ingredientCategories, getCatalog } = await import('../src/features/planning/catalog');
+  assert.deepEqual(ingredientCategories(), ['Sayuran', 'Protein', 'Bahan Pokok']);
+  const saved = getCatalog();
+  installCatalog({
+    ...saved,
+    ingredients: {
+      ...saved.ingredients,
+      pisang: { ...saved.ingredients.wortel, name: 'Pisang', category: 'Buah' },
+      garam: { ...saved.ingredients.wortel, name: 'Garam', category: 'Lainnya' },
+    },
+  });
+  try {
+    assert.deepEqual(ingredientCategories(), [
+      'Sayuran',
+      'Protein',
+      'Bahan Pokok',
+      'Buah',
+      'Lainnya',
+    ]);
+  } finally {
+    installCatalog(saved);
+  }
+});

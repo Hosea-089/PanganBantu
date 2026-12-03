@@ -33,7 +33,8 @@ export function SourceNote() {
       {regions ? `, ${regions}` : ''}
       {updated ? ` · diperbarui ${longDate(updated)}` : ''}; gizi bahan dari TKPI 2020. Harga adalah
       estimasi agregat per jumlah bahan, dapat berbeda menurut daerah, musim, dan ukuran kemasan,
-      serta belum termasuk gas, air, dan listrik. Foto merupakan ilustrasi penyajian.
+      serta belum termasuk minyak, bumbu dapur, gas, air, dan listrik. Foto merupakan ilustrasi
+      penyajian.
     </p>
   );
 }

@@ -6,7 +6,14 @@ Grocery
 */
 
 import { useKitchen } from '@/features/pantry/kitchen';
-import { calculate, dateRange, ingredients, range, rupiah } from '@/features/planning/model';
+import {
+  calculate,
+  dateRange,
+  ingredientCategories,
+  ingredients,
+  range,
+  rupiah,
+} from '@/features/planning/model';
 import { usePlanning } from '@/features/planning/planning';
 import { PageHeader } from '@/shared/layout/PageHeader';
 import { WorkspaceBreadcrumb } from '@/shared/layout/WorkspaceBreadcrumb';
@@ -121,7 +128,7 @@ export function Grocery() {
           hanya simulasi dan tidak menambah stok otomatis.
         </Note>
       )}
-      {['Sayuran', 'Protein', 'Bahan Pokok', 'Bumbu'].map((category) => {
+      {ingredientCategories().map((category) => {
         const lines = c.lines.filter(
           (l) =>
             ingredients[l.id].category === category &&

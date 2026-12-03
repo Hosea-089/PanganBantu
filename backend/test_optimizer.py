@@ -79,8 +79,8 @@ def test_recommended_plan_stays_in_budget_and_prefers_variety(client):
     assert result['feasible']
     assert result['plan']['cost'][1] <= 10**7
     used = counts(result['plan']['menu'])
-    assert len(used) == 6  # both recipes of every slot appear
-    assert max(used.values()) == 3  # repeats are balanced over six days
+    assert len(used) == 15  # every recipe of every slot appears
+    assert max(used.values()) == 2  # repeats are balanced over six days
     assert all(day[0] != nxt[0] for day, nxt in zip(result['plan']['menu'], result['plan']['menu'][1:]))
 
 
@@ -107,16 +107,21 @@ def test_restrictions_are_hard_constraints(client):
     items = {r['id']: r['items'] for r in catalog['recipes']}
 
     no_rice = post(api, prefs={**DEFAULT_PREFS, 'avoided': ['beras']}).json()
-    assert no_rice == {'error': 'restrictions', 'blockedSlots': [0, 1, 2]}
+    assert no_rice == {'error': 'restrictions', 'blockedSlots': [1, 2]}  # breakfast has rice-free recipes
 
     egg_free = post(api, days=7, budget=10**7, prefs={**DEFAULT_PREFS, 'allergies': ['Telur']}).json()
     assert all('telur' not in items[r] for day in egg_free['plan']['menu'] for r in day)
 
+    animal = {'telur', 'ayam', 'kembung', 'tongkol'}
     vegan = post(api, days=7, budget=10**7, prefs={**DEFAULT_PREFS, 'diet': 'Vegan'}).json()
-    assert all('telur' not in items[r] for day in vegan['plan']['menu'] for r in day)
+    assert all(not animal & set(items[r]) for day in vegan['plan']['menu'] for r in day)
 
     vegetarian = post(api, days=7, budget=10**7, prefs={**DEFAULT_PREFS, 'diet': 'Vegetarian'}).json()
     assert any('telur' in items[r] for day in vegetarian['plan']['menu'] for r in day)
+    assert all(not {'ayam', 'kembung', 'tongkol'} & set(items[r]) for day in vegetarian['plan']['menu'] for r in day)
+
+    fish_free = post(api, days=7, budget=10**7, prefs={**DEFAULT_PREFS, 'allergies': ['Ikan']}).json()
+    assert all(not {'kembung', 'tongkol'} & set(items[r]) for day in fish_free['plan']['menu'] for r in day)
 
 
 def test_vegetarian_excludes_meat_from_data_flags(client):

@@ -183,8 +183,8 @@ def test_profile_rename_is_owner_scoped_and_unique(client):
 def test_seed_catalog_provenance_prices_and_per_serving_nutrition(client):
     api, session_factory = client
     first = api.get('/api/v1/catalog').json()
-    assert len(first['ingredients']) == 8
-    assert len(first['recipes']) == 6
+    assert len(first['ingredients']) == 21
+    assert len(first['recipes']) == 15
 
     egg = first['ingredients']['telur']
     assert egg['price'][0] == pytest.approx(33732 * 56.18 / 1000, abs=0.005)
@@ -194,7 +194,7 @@ def test_seed_catalog_provenance_prices_and_per_serving_nutrition(client):
     assert egg['priceSource']['unitConversionFactor'] == pytest.approx(0.05618)
     assert 'FoodData Central' in egg['priceSource']['unitConversion']
     assert egg['priceSource']['unitConversionSourceUrl'].startswith('https://fdc.nal.usda.gov/')
-    assert egg['nutritionSource']['sourceRecord'] == 'ER002'
+    assert egg['nutritionSource']['sourceRecord'] == 'HR002'
     assert egg['nutritionSource']['ediblePortionPercent'] == 89
     assert first['recipes'][0]['nutrition'][0] > 0
 
@@ -228,17 +228,17 @@ def test_database_added_ingredient_is_used_without_static_mapping(client):
         )
         session.add(labu)
         session.flush()
-        session.add(Recipe(id=7, name='Sup Labu', slot='lunch', servings=1,
+        session.add(Recipe(id=99, name='Sup Labu', slot='lunch', servings=1,
                            image='/assets/sup-sayur.jpg', time=20,
                            instructions='Cuci labu. Masak hingga empuk.'))
-        session.add(RecipeIngredient(recipe_id=7, ingredient_id=labu.id,
+        session.add(RecipeIngredient(recipe_id=99, ingredient_id=labu.id,
                                      quantity=100, unit='g', grams=100))
         session.commit()
     seed(session_factory)
 
     catalog_data = api.get('/api/v1/catalog').json()
     assert 'labu' in catalog_data['ingredients']
-    recipe = next(recipe for recipe in catalog_data['recipes'] if recipe['id'] == '7')
+    recipe = next(recipe for recipe in catalog_data['recipes'] if recipe['id'] == '99')
     assert recipe['items'] == {'labu': 100}
     alice = register(api, 'Alice', 'alice@example.com')
     kitchen = {
@@ -268,6 +268,6 @@ def test_seed_is_idempotent(client):
     seed(session_factory)
     seed(session_factory)
     with session_factory() as session:
-        assert session.scalar(select(func.count()).select_from(Ingredient)) == 8
-        assert session.scalar(select(func.count()).select_from(Recipe)) == 6
-        assert session.scalar(select(func.count()).select_from(RecipeIngredient)) == 22
+        assert session.scalar(select(func.count()).select_from(Ingredient)) == 21
+        assert session.scalar(select(func.count()).select_from(Recipe)) == 15
+        assert session.scalar(select(func.count()).select_from(RecipeIngredient)) == 54

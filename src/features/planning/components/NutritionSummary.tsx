@@ -52,8 +52,8 @@ export function NutritionSummary({ plan, day }: { plan: Plan; day: number }) {
       {low.length > 0 && (
         <Note warning>
           Rata-rata {low.join(', ').toLowerCase()} masih di bawah {LOW_COVERAGE * 100}% AKG. Menu
-          utama katalog belum mencakup buah, lauk tambahan, minuman, atau camilan; lengkapi di luar
-          rencana ini bila diperlukan.
+          katalog tidak menghitung minyak, bumbu, minuman, camilan, atau buah tambahan; lengkapi di
+          luar rencana ini bila diperlukan.
         </Note>
       )}
       <p className="muted" style={{ fontSize: 10 }}>

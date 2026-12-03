@@ -17,6 +17,15 @@ export function installCatalog(catalog: Catalog) {
   recipes = catalog.recipes;
 }
 
+const CATEGORY_ORDER = ['Sayuran', 'Protein', 'Bahan Pokok', 'Buah', 'Bumbu'];
+
+/** Kategori yang ada di katalog: urutan tetap untuk yang dikenal, sisanya alfabetis. */
+export function ingredientCategories(): string[] {
+  const present = new Set(Object.values(ingredients).map((i) => i.category));
+  const known = CATEGORY_ORDER.filter((c) => present.has(c));
+  return [...known, ...[...present].filter((c) => !CATEGORY_ORDER.includes(c)).sort()];
+}
+
 export function getCatalog(): Catalog {
   return { ingredients, recipes, slots };
 }

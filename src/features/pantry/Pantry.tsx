@@ -6,7 +6,7 @@ Pantry
 */
 
 import { useKitchen } from '@/features/pantry/kitchen';
-import { ingredients, qty } from '@/features/planning/model';
+import { ingredientCategories, ingredients, qty } from '@/features/planning/model';
 import { PageHeader } from '@/shared/layout/PageHeader';
 import { WorkspaceBreadcrumb } from '@/shared/layout/WorkspaceBreadcrumb';
 import { planHeaderImages } from '@/shared/layout/headerImages';
@@ -67,7 +67,7 @@ export function Pantry({ embedded = false }: { embedded?: boolean }) {
       </div>
       {!embedded && (
         <div className="filter-tabs">
-          {['Semua', 'Sayuran', 'Protein', 'Bahan Pokok', 'Bumbu'].map((c) => (
+          {['Semua', ...ingredientCategories()].map((c) => (
             <button
               className={category === c ? 'selected' : ''}
               key={c}

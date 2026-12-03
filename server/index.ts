@@ -22,6 +22,7 @@ async function start() {
     apiUrl: process.env.LLM_API_URL,
     apiKey: process.env.LLM_API_KEY,
     model: process.env.LLM_MODEL,
+    provider: process.env.LLM_PROVIDER,
   });
   server.listen(port, host, () => {
     process.stdout.write(`PanganBantu assistant API listening at http://${host}:${port}\n`);

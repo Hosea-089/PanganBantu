@@ -73,7 +73,24 @@ type AssistantConfig = {
   apiUrl?: string;
   apiKey?: string;
   model?: string;
+  provider?: string;
 };
+
+// Both providers speak the OpenAI chat-completions format but differ in a few fields. Gemini has
+// no `developer` role, takes `max_tokens`, and its Gemini 3+ models cannot turn reasoning off
+// (some reject `minimal`, so `low`); reasoning tokens count against the output limit, hence the
+// larger budget.
+const PROVIDERS = {
+  openai: { role: 'developer', reasoning: 'none', limit: { max_completion_tokens: 350 } },
+  gemini: { role: 'system', reasoning: 'low', limit: { max_tokens: 1024 } },
+} as const;
+
+function providerProfile(value?: string) {
+  const name = value?.trim().toLowerCase() || 'openai';
+  if (name !== 'openai' && name !== 'gemini')
+    throw new Error('LLM_PROVIDER harus "openai" atau "gemini".');
+  return PROVIDERS[name];
+}
 
 type RecipeSource = { id: string; name: string };
 type RetrievedRecipe = {
@@ -252,6 +269,19 @@ async function readJsonBody(request: IncomingMessage): Promise<unknown> {
   }
 }
 
+// A 429 also means "no credit left" (OpenAI: insufficient_quota). Only the code is read; the
+// provider's message never reaches the client.
+async function isQuotaError(upstream: Response): Promise<boolean> {
+  const body: unknown = await upstream.json();
+  if (typeof body !== 'object' || body === null || !('error' in body)) return false;
+  const { error } = body;
+  if (typeof error !== 'object' || error === null) return false;
+  const values = ['type' in error ? error.type : '', 'code' in error ? error.code : ''];
+  return values.some(
+    (value) => value === 'insufficient_quota' || value === 'credit_balance_exhausted',
+  );
+}
+
 function sendJson(response: ServerResponse, status: number, body: unknown) {
   response.writeHead(status, {
     'cache-control': 'no-store',
@@ -288,6 +318,7 @@ export function createAssistantServer(config: AssistantConfig = {}): Server {
   const url = providerUrl(config.apiUrl);
   const apiKey = config.apiKey?.trim();
   const model = config.model?.trim();
+  const profile = providerProfile(config.provider);
   const windows = new Map<string, { start: number; count: number }>();
 
   return createServer(
@@ -359,11 +390,11 @@ export function createAssistantServer(config: AssistantConfig = {}): Server {
           },
           body: JSON.stringify({
             model,
-            reasoning_effort: 'none',
-            max_completion_tokens: 350,
+            reasoning_effort: profile.reasoning,
+            ...profile.limit,
             messages: [
               {
-                role: 'developer',
+                role: profile.role,
                 content: [
                   'Anda asisten kuliner PanganBantu. Jawab singkat dalam bahasa Indonesia.',
                   'Jawab pertanyaan umum tentang resep, teknik memasak, penyimpanan dan penggantian bahan, serta rencana makan, meski pertanyaan tidak menyebut nama bahan atau resep. Untuk topik di luar memasak atau rencana makan, jelaskan batas cakupan.',
@@ -385,9 +416,12 @@ export function createAssistantServer(config: AssistantConfig = {}): Server {
           signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
         });
         if (!upstream.ok) {
+          const quotaExhausted =
+            upstream.status === 429 && (await isQuotaError(upstream).catch(() => false));
           sendJson(response, upstream.status === 429 ? 503 : 502, {
-            error:
-              upstream.status === 429
+            error: quotaExhausted
+              ? 'Kuota layanan AI habis. Asisten belum dapat digunakan sampai kuota ditambah.'
+              : upstream.status === 429
                 ? 'Layanan AI sedang sibuk. Coba lagi sebentar.'
                 : 'Layanan AI gagal merespons. Coba lagi.',
           });

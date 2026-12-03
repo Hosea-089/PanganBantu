@@ -17,7 +17,8 @@ type ProviderReply = { choices: { message: { content: string } }[] };
 type ProviderRequest = {
   model: string;
   reasoning_effort: string;
-  max_completion_tokens: number;
+  max_completion_tokens?: number;
+  max_tokens?: number;
   messages: { role: string; content: string }[];
 };
 
@@ -36,7 +37,9 @@ async function withServer<T>(server: Server, run: (baseUrl: string) => Promise<T
   }
 }
 
-function apiServer(config: { apiUrl?: string; apiKey?: string; model?: string } = {}) {
+function apiServer(
+  config: { apiUrl?: string; apiKey?: string; model?: string; provider?: string } = {},
+) {
   return createAssistantServer(config);
 }
 
@@ -276,6 +279,35 @@ test('retrieved context and server-only key reach provider; client receives grou
   });
 });
 
+test('gemini provider gets a system role, max_tokens and a reasoning effort it accepts', async () => {
+  let payload: ProviderRequest | undefined;
+  const provider = createHttpServer(async (request, response) => {
+    let raw = '';
+    for await (const chunk of request) raw += chunk;
+    payload = JSON.parse(raw) as ProviderRequest;
+    const result: ProviderReply = { choices: [{ message: { content: 'Tumis sebentar.' } }] };
+    response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(result));
+  });
+  await withServer(provider, async (providerUrl) => {
+    const api = apiServer({
+      apiUrl: `${providerUrl}/v1beta/openai/chat/completions`,
+      apiKey: 'test-key',
+      model: 'gemini-test',
+      provider: 'Gemini',
+    });
+    await withServer(api, async (baseUrl) => {
+      const response = await postQuestion(baseUrl, 'resep telur');
+      assert.equal(response.status, 200);
+    });
+  });
+  assert.ok(payload);
+  assert.equal(payload.messages[0].role, 'system');
+  assert.equal(payload.reasoning_effort, 'low');
+  assert.equal(payload.max_tokens, 1024);
+  assert.equal(payload.max_completion_tokens, undefined);
+  assert.throws(() => apiServer({ provider: 'claude' }), /LLM_PROVIDER/);
+});
+
 test('provider failures are sanitized and invalid completions are rejected', async () => {
   const failingProvider = createHttpServer((_request, response) => {
     response.writeHead(429).end('private provider diagnostic');
@@ -291,6 +323,34 @@ test('provider failures are sanitized and invalid completions are rejected', asy
         const response = await postQuestion(baseUrl, 'resep telur');
         assert.equal(response.status, 503);
         assert.doesNotMatch(await response.text(), /private provider diagnostic|test-key/);
+      },
+    );
+  });
+
+  const exhaustedProvider = createHttpServer((_request, response) => {
+    response.writeHead(429, { 'content-type': 'application/json' }).end(
+      JSON.stringify({
+        error: {
+          message: 'private billing diagnostic',
+          type: 'insufficient_quota',
+          code: 'credit_balance_exhausted',
+        },
+      }),
+    );
+  });
+  await withServer(exhaustedProvider, async (providerUrl) => {
+    await withServer(
+      apiServer({
+        apiUrl: `${providerUrl}/chat/completions`,
+        apiKey: 'test-key',
+        model: 'test-model',
+      }),
+      async (baseUrl) => {
+        const response = await postQuestion(baseUrl, 'resep telur');
+        assert.equal(response.status, 503);
+        const text = await response.text();
+        assert.match(text, /Kuota layanan AI habis/);
+        assert.doesNotMatch(text, /private billing diagnostic|test-key/);
       },
     );
   });

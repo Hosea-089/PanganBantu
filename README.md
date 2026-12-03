@@ -45,7 +45,7 @@ Katalog memakai ID bahan tetap dari database. Harga minimum/maksimum dihitung da
 
 Asisten menjawab pertanyaan resep, teknik memasak, penyimpanan/penggantian bahan, serta rencana aktif. Retrieval memakai maksimal tiga resep katalog yang dimuat dari API database saat server dimulai. Pertanyaan, konteks resep, dan jadwal rencana dikirim ke provider LLM; jangan kirim informasi kesehatan atau data sensitif.
 
-Isi `LLM_API_URL`, `LLM_API_KEY`, dan `LLM_MODEL` di `.env`, lalu jalankan `pnpm api` setelah backend siap. Vite meneruskan `/api/assistant/recipes` ke `127.0.0.1:8787`. API dapat berjalan tanpa key, tetapi jawaban yang memerlukan model akan gagal dengan pesan konfigurasi. Kunci LLM hanya berada di server. Mulai ulang assistant setelah katalog berubah.
+Isi `LLM_PROVIDER`, `LLM_API_URL`, `LLM_API_KEY`, dan `LLM_MODEL` di `.env`. `LLM_PROVIDER` bernilai `openai` (bawaan) atau `gemini`; Gemini punya kuota gratis dengan key dari Google AI Studio, memakai URL `https://generativelanguage.googleapis.com/v1beta/openai/chat/completions` dan model seperti `gemini-3.5-flash-lite`. Pada kuota gratis, Google dapat memakai isi permintaan untuk meningkatkan produknya. Setelah itu jalankan `pnpm api` setelah backend siap. Vite meneruskan `/api/assistant/recipes` ke `127.0.0.1:8787`. API dapat berjalan tanpa key, tetapi jawaban yang memerlukan model akan gagal dengan pesan konfigurasi. Kunci LLM hanya berada di server. Mulai ulang assistant setelah katalog berubah.
 
 Stok, preferensi, dan anggaran tidak dikirim ke provider. Asisten tidak menilai alergi/kondisi medis, memberi klaim gizi, atau menghitung harga. Pembatas permintaan saat ini berlaku per alamat pada satu proses.
 

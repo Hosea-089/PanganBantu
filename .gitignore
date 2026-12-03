@@ -12,3 +12,11 @@ playwright-report/
 /docs/PERUBAHAN-FITUR.md
 /panganbantu.db
 /panganbantu-e2e.sqlite
+
+# Python caches
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Local scratch files
+.tmp-*

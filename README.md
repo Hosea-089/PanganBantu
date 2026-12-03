@@ -6,10 +6,16 @@ Prototipe React/TypeScript dengan FastAPI, SQLAlchemy, dan Alembic. Akun, stok, 
 
 Memerlukan Node.js 22.12+, pnpm 10+, dan Python 3.10+.
 
-```sh
+Dependensi Python dipasang di virtual environment `.venv` agar tidak bentrok dengan paket Python sistem (OR-Tools memerlukan protobuf 6):
+
+```powershell
 pnpm install
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
 ```
+
+Di macOS/Linux aktifkan dengan `source .venv/bin/activate`. Aktifkan `.venv` di setiap terminal sebelum menjalankan perintah `pnpm` yang memakai Python (`backend:dev`, `db:*`, `test:backend`, `check`, `test:e2e`).
 
 Salin `.env.example` ke `.env` bila belum ada. Terminal pertama menjalankan migrasi, seed, dan API:
 

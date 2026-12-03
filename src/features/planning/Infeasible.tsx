@@ -92,9 +92,9 @@ export function Infeasible() {
         </div>
       </div>
       <Note>
-        “Termurah” berarti kombinasi dengan batas atas biaya belanja terendah dari enam resep katalog
-        yang tersedia, sesuai porsi, stok, dan pengecualian Anda. Harga merupakan estimasi berbasis
-        data referensi, bukan harga toko waktu nyata.
+        “Termurah” berarti kombinasi dengan batas atas biaya belanja terendah dari enam resep
+        katalog yang tersedia, sesuai porsi, stok, dan pengecualian Anda. Harga merupakan estimasi
+        berbasis data referensi, bukan harga toko waktu nyata.
       </Note>
     </>
   );

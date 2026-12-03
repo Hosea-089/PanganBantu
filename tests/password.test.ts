@@ -14,9 +14,7 @@ test('credentials use unique salts and verify only the correct password', async 
 
 test('legacy credentials remain readable for migration', async () => {
   const digest = Array.from(
-    new Uint8Array(
-      await crypto.subtle.digest('SHA-256', new TextEncoder().encode('contoh123')),
-    ),
+    new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('contoh123'))),
     (byte) => byte.toString(16).padStart(2, '0'),
   ).join('');
   assert.equal(

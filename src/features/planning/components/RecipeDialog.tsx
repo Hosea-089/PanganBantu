@@ -6,7 +6,15 @@ RecipeDialog
 */
 
 import { useKitchen } from '@/features/pantry/kitchen';
-import { calculate, getRecipe, ingredients, qty, range, slots } from '@/features/planning/model';
+import {
+  calculate,
+  getRecipe,
+  ingredients,
+  nutrient,
+  qty,
+  range,
+  slots,
+} from '@/features/planning/model';
 import { Badge } from '@/shared/ui/Badge';
 import { Btn } from '@/shared/ui/Btn';
 import { Dialog } from '@/shared/ui/Dialog';
@@ -90,9 +98,7 @@ export function RecipeDialog({ d, s }: { d: number; s: number }) {
       <div className="nutrition-full">
         {r.nutrition.map((n, i) => (
           <div key={labels[i]}>
-            <strong>
-              {n} {i === 0 ? 'kkal' : 'g'}
-            </strong>
+            <strong>{nutrient(n, i)}</strong>
             {labels[i]}
           </div>
         ))}

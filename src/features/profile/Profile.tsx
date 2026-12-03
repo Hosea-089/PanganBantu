@@ -116,9 +116,7 @@ export function Profile() {
               <ArrowRight size={14} />
             </a>
           </div>
-          <Note>
-            Akun dan data dapur akun disimpan di backend. Data mode demo tetap lokal.
-          </Note>
+          <Note>Akun dan data dapur akun disimpan di backend. Data mode demo tetap lokal.</Note>
         </aside>
       </div>
     </>

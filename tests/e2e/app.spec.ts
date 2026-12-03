@@ -122,11 +122,16 @@ test('small budget clearly labels cheapest alternative as over budget', async ({
   await expect(page.getByText('Alternatif ini masih melebihi anggaran.')).toBeVisible();
 });
 
-test('registration isolates pantry from demo and login restores its own data', async ({ page }) => {
+test('registration isolates pantry from demo and login restores its own data', async ({
+  page,
+}, testInfo) => {
+  // Projects share one E2E database, so each needs its own account.
+  const project = testInfo.project.name;
+  const email = `penguji-${project}@example.com`;
   await openDemo(page);
   await page.goto('/#/daftar');
-  await page.getByLabel('Nama pengguna', { exact: true }).fill('Penguji');
-  await page.getByLabel('Alamat email', { exact: true }).fill('penguji@example.test');
+  await page.getByLabel('Nama pengguna', { exact: true }).fill(`Penguji ${project}`);
+  await page.getByLabel('Alamat email', { exact: true }).fill(email);
   await page.getByLabel('Kata sandi', { exact: true }).fill('contoh123');
   await page.getByRole('button', { name: 'Daftar Gratis', exact: true }).click();
   await expect(page.getByRole('heading', { name: /Halo, Penguji/ })).toBeVisible();
@@ -140,7 +145,7 @@ test('registration isolates pantry from demo and login restores its own data', a
   await page.goto('/#/stok');
   await expect(page.getByText('1.000 g')).toBeVisible();
   await page.goto('/#/masuk');
-  await page.getByLabel('Nama pengguna atau email', { exact: true }).fill('penguji@example.test');
+  await page.getByLabel('Nama pengguna atau email', { exact: true }).fill(email);
   await page.getByLabel('Kata sandi', { exact: true }).fill('contoh123');
   await page.getByRole('button', { name: 'Masuk', exact: true }).click();
   await expect(page.getByRole('heading', { name: /Halo, Penguji/ })).toBeVisible();

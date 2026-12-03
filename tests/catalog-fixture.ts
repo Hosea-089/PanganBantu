@@ -32,12 +32,7 @@ const ingredients: Record<string, Ingredient> = {
   kentang: { name: 'Kentang', unit: 'g', category: 'Sayuran', price: [0.02, 0.03], icon: '' },
 };
 
-const recipe = (
-  id: string,
-  name: string,
-  slot: number,
-  items: Record<string, number>,
-): Recipe => ({
+const recipe = (id: string, name: string, slot: number, items: Record<string, number>): Recipe => ({
   id,
   name,
   slot,

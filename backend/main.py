@@ -8,7 +8,9 @@ from secrets import token_urlsafe
 import bcrypt
 import jwt
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, StrictBool, StrictStr, field_validator, model_validator
 from sqlalchemy import create_engine, or_, select
@@ -33,6 +35,13 @@ engine = create_engine(
 Sessions = sessionmaker(engine, expire_on_commit=False)
 app = FastAPI(title='PanganBantu API')
 bearer = HTTPBearer(auto_error=False)
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(_: Request, exc: RequestValidationError):
+    # Omit rejected input: it may hold passwords or non-JSON values such as NaN.
+    errors = [{'type': e['type'], 'loc': list(e['loc']), 'msg': e['msg']} for e in exc.errors()]
+    return JSONResponse(status_code=422, content={'detail': errors})
 
 SLOT_NAMES = ('breakfast', 'lunch', 'dinner')
 FIELDS = ('energy', 'protein', 'carbohydrate', 'fat', 'fiber')

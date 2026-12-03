@@ -32,6 +32,7 @@ export function App() {
   const [attempt, setAttempt] = useState(0);
   const [booting, setBooting] = useState(true);
   const [bootError, setBootError] = useState('');
+  const [sessionSaveFailed, setSessionSaveFailed] = useState(false);
   const user = demoUser ?? remoteUser;
 
   useEffect(() => {
@@ -79,11 +80,12 @@ export function App() {
       } catch {
         // Demo remains usable for this page even when session storage is blocked.
       }
-      write('session', value);
+      setSessionSaveFailed(!write('session', value));
       setDemoUser(value);
       setRemoteUser(null);
     } else {
       write('session', null);
+      setSessionSaveFailed(false);
       setDemoUser(null);
       setRemoteUser(value);
       if (!value) {
@@ -108,7 +110,12 @@ export function App() {
     go('/dashboard');
   };
 
-  if (booting) return <p className="loading" role="status">Memuat katalog dan sesi…</p>;
+  if (booting)
+    return (
+      <p className="loading" role="status">
+        Memuat katalog dan sesi…
+      </p>
+    );
   if (bootError)
     return (
       <main className="public-surface">
@@ -122,6 +129,12 @@ export function App() {
   return (
     <SessionContext value={{ user, setUser, demo }}>
       <FeedbackProvider>
+        {sessionSaveFailed && (
+          <Note warning>
+            Sesi belum dapat disimpan di peramban. Aktifkan penyimpanan agar sesi tersedia setelah
+            halaman dimuat ulang.
+          </Note>
+        )}
         <KitchenProvider key={`${user?.email ?? 'guest'}:${revision}`}>
           <ModalProvider>
             <PlanningProvider>

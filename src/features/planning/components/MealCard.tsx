@@ -5,7 +5,7 @@ MealCard
 =============================
 */
 
-import { getRecipe, range, slots } from '@/features/planning/model';
+import { getRecipe, nutrient, range, slots } from '@/features/planning/model';
 import { Badge } from '@/shared/ui/Badge';
 import { Btn } from '@/shared/ui/Btn';
 import { useFeedback } from '@/shared/ui/feedback';
@@ -43,13 +43,13 @@ export function MealCard({
         </div>
         <div className="nutrition-mini">
           <div>
-            <strong>{r.nutrition[0]} kkal</strong>Energi / porsi
+            <strong>{nutrient(r.nutrition[0], 0)}</strong>Energi / porsi
           </div>
           <div>
-            <strong>{r.nutrition[1]} g</strong>Protein
+            <strong>{nutrient(r.nutrition[1], 1)}</strong>Protein
           </div>
           <div>
-            <strong>{r.nutrition[4]} g</strong>Serat
+            <strong>{nutrient(r.nutrition[4], 4)}</strong>Serat
           </div>
         </div>
         <div className="meal-actions">

@@ -65,7 +65,7 @@ pnpm blocks planning        # Modul perencanaan
 
 ## Sumber data dan foto
 
-Harga memakai *Statistik Harga Konsumen Perdesaan Kelompok Makanan 2025*, BPS, Publikasi 06200.26006, tabel 1.1, 1.41, 1.50, 1.51, 1.53, 1.65, 1.82, dan 1.83: [publikasi BPS](https://www.bps.go.id/id/publication/2026/04/24/bf06c6b8d3adfdefce0a9032/statistik-harga-konsumen-perdesaan-kelompok-makanan-2025.html). Nutrisi mengacu pada TKPI 2020, Kementerian Kesehatan RI: [katalog resmi](https://repository.kemkes.go.id/book/668). Konversi telur dan BDD disimpan bersama provenance API. Harga adalah estimasi agregat, bukan harga aktual toko.
+Harga memakai _Statistik Harga Konsumen Perdesaan Kelompok Makanan 2025_, BPS, Publikasi 06200.26006, tabel 1.1, 1.41, 1.50, 1.51, 1.53, 1.65, 1.82, dan 1.83: [publikasi BPS](https://www.bps.go.id/id/publication/2026/04/24/bf06c6b8d3adfdefce0a9032/statistik-harga-konsumen-perdesaan-kelompok-makanan-2025.html). Nutrisi mengacu pada TKPI 2020, Kementerian Kesehatan RI: [katalog resmi](https://repository.kemkes.go.id/book/668). Konversi telur dan BDD disimpan bersama provenance API. Harga adalah estimasi agregat, bukan harga aktual toko.
 
 Foto hanya ilustrasi; pelengkap foto tidak selalu termasuk komposisi resep. Tinjau lisensi sebelum penggunaan komersial.
 

@@ -21,17 +21,19 @@ export function getCatalog(): Catalog {
   return { ingredients, recipes, slots };
 }
 
-
 export function isCatalog(value: unknown): value is Catalog {
-  if (!isRecord(value) || !isRecord(value.ingredients) || !Array.isArray(value.recipes)) return false;
+  if (!isRecord(value) || !isRecord(value.ingredients) || !Array.isArray(value.recipes))
+    return false;
+  const recipeList: unknown[] = value.recipes;
   const entries = Object.entries(value.ingredients);
   if (!entries.length || !Array.isArray(value.slots) || value.slots.length !== 3) return false;
   const ids = new Set(entries.map(([id]) => id));
   const nutritionFields = ['energy', 'protein', 'carbohydrate', 'fat', 'fiber'];
+  const nonnegative = (n: unknown) => typeof n === 'number' && Number.isFinite(n) && n >= 0;
   const validIngredients = entries.every(([id, ingredient]) => {
+    if (!id || !isRecord(ingredient)) return false;
+    const nutrition = ingredient.nutrition;
     if (
-      !id ||
-      !isRecord(ingredient) ||
       typeof ingredient.name !== 'string' ||
       !['g', 'ml', 'butir'].includes(String(ingredient.unit)) ||
       typeof ingredient.category !== 'string' ||
@@ -43,13 +45,8 @@ export function isCatalog(value: unknown): value is Catalog {
       !Array.isArray(ingredient.allergens) ||
       !ingredient.allergens.every((allergen) => typeof allergen === 'string') ||
       typeof ingredient.animal !== 'boolean' ||
-      !isRecord(ingredient.nutrition) ||
-      !nutritionFields.every(
-        (field) =>
-          typeof ingredient.nutrition[field] === 'number' &&
-          Number.isFinite(ingredient.nutrition[field]) &&
-          ingredient.nutrition[field] >= 0,
-      ) ||
+      !isRecord(nutrition) ||
+      !nutritionFields.every((field) => nonnegative(nutrition[field])) ||
       !isRecord(ingredient.priceSource) ||
       !isRecord(ingredient.nutritionSource)
     )
@@ -79,7 +76,7 @@ export function isCatalog(value: unknown): value is Catalog {
     );
   });
   const recipeIds = new Set<string>();
-  const validRecipes = value.recipes.every((recipe) => {
+  const validRecipes = recipeList.every((recipe) => {
     if (
       !isRecord(recipe) ||
       typeof recipe.id !== 'string' ||
@@ -95,7 +92,9 @@ export function isCatalog(value: unknown): value is Catalog {
       !Number.isFinite(recipe.time) ||
       recipe.time < 0 ||
       (recipe.servings !== undefined &&
-        (typeof recipe.servings !== 'number' || !Number.isInteger(recipe.servings) || recipe.servings < 1)) ||
+        (typeof recipe.servings !== 'number' ||
+          !Number.isInteger(recipe.servings) ||
+          recipe.servings < 1)) ||
       !isRecord(recipe.items) ||
       !Array.isArray(recipe.nutrition) ||
       recipe.nutrition.length !== 5 ||
@@ -115,7 +114,7 @@ export function isCatalog(value: unknown): value is Catalog {
     validIngredients &&
     validRecipes &&
     value.slots.every((slot) => typeof slot === 'string') &&
-    [0, 1, 2].every((slot) => value.recipes.some((recipe) => isRecord(recipe) && recipe.slot === slot))
+    [0, 1, 2].every((slot) => recipeList.some((recipe) => isRecord(recipe) && recipe.slot === slot))
   );
 }
 

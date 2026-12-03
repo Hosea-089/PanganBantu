@@ -71,7 +71,11 @@ export function useAuthForm(register: boolean) {
       if (!isAuthReply(reply)) throw new Error('Balasan autentikasi server tidak valid.');
       setApiToken(reply.access_token);
       setUser(reply.user);
-      notify(register ? 'Akun berhasil dibuat. Selamat datang!' : 'Berhasil masuk. Selamat datang kembali!');
+      notify(
+        register
+          ? 'Akun berhasil dibuat. Selamat datang!'
+          : 'Berhasil masuk. Selamat datang kembali!',
+      );
       go('/dashboard');
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Akun belum dapat diproses.');

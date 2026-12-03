@@ -33,8 +33,9 @@ test('daily, meal and grocery totals agree; stock is never counted twice', () =>
   for (const l of c.lines) {
     assert.equal(l.buy, Math.max(0, l.need - (demoStock[l.id] || 0)));
     assert.equal(l.used, Math.min(l.need, demoStock[l.id] || 0));
-    assert.equal(l.min, l.buy * ingredients[l.id].price[0]);
-    assert.equal(l.max, l.buy * ingredients[l.id].price[1]);
+    // Per-unit prices are fractional; each ingredient's purchase total is rounded to whole Rupiah.
+    assert.equal(l.min, Math.round(l.buy * ingredients[l.id].price[0]));
+    assert.equal(l.max, Math.round(l.buy * ingredients[l.id].price[1]));
   }
   assert.ok(c.max <= p.budget);
 });
@@ -42,8 +43,12 @@ test('scaled portions exactly scale total ingredients', () => {
   const p = generate({ ...defaultForm, people: 1 }, {}, defaultPrefs).plan;
   const a = calculate(p),
     b = calculate({ ...p, people: 4 });
-  assert.equal(a.max * 4, b.max);
-  for (let i = 0; i < a.lines.length; i++) assert.equal(a.lines[i].need * 4, b.lines[i].need);
+  for (let i = 0; i < a.lines.length; i++) {
+    assert.equal(a.lines[i].need * 4, b.lines[i].need);
+    assert.equal(b.lines[i].max, Math.round(b.lines[i].buy * ingredients[b.lines[i].id].price[1]));
+  }
+  // Rounding happens per ingredient, so scaled totals may differ by under 2 Rupiah per line.
+  assert.ok(Math.abs(a.max * 4 - b.max) < 2 * a.lines.length);
 });
 test('mandatory allergens and animal products are filtered', () => {
   const prefs = { ...defaultPrefs, allergies: ['Telur', 'Gluten'], diet: 'Vegan' };

@@ -11,7 +11,6 @@ import type { Plan, PlanForm, Preferences, ShoppingChecks, Stock } from '@/featu
 import { isRecord } from '../typeguards';
 export { isRecord };
 
-
 const knownIngredient = (id: string) => Object.hasOwn(ingredients, id);
 const finiteNonnegative = (v: unknown): v is number =>
   typeof v === 'number' && Number.isFinite(v) && v >= 0;

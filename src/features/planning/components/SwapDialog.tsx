@@ -6,7 +6,7 @@ SwapDialog
 */
 
 import { useKitchen } from '@/features/pantry/kitchen';
-import { allowed, calculate, range, recipes, slots } from '@/features/planning/model';
+import { allowed, calculate, nutrient, range, recipes, slots } from '@/features/planning/model';
 import { Btn } from '@/shared/ui/Btn';
 import { Dialog } from '@/shared/ui/Dialog';
 import { Empty } from '@/shared/ui/Empty';
@@ -47,7 +47,7 @@ export function SwapDialog({ d, s }: { d: number; s: number }) {
             <div>
               <h3>{r.name}</h3>
               <p>
-                {r.time} menit · {r.nutrition[0]} kkal per porsi
+                {r.time} menit · {nutrient(r.nutrition[0], 0)} per porsi
               </p>
               <p>
                 Total belanja rencana: <strong>{range(c.min, c.max)}</strong>

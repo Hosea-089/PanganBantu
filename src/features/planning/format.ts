@@ -20,6 +20,13 @@ export function qty(n: number, id: string) {
   return `${Number(n.toFixed(2)).toLocaleString('id-ID')} ${ingredients[id].unit}`;
 }
 
+// Indeks gizi mengikuti Recipe.nutrition: 0 energi (kkal), 1–4 gram.
+export function nutrient(n: number, index: number) {
+  return index === 0
+    ? `${Math.round(n).toLocaleString('id-ID')} kkal`
+    : `${(Math.round(n * 10) / 10).toLocaleString('id-ID')} g`;
+}
+
 export function dateLabel(start: string, offset = 0, short = false) {
   const d = new Date(start + 'T12:00:00');
   d.setDate(d.getDate() + offset);

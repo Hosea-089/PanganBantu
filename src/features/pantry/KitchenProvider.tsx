@@ -13,7 +13,14 @@ import { useSaved } from '@/shared/storage/useSaved';
 import { isChecks, isPrefs, isSavedPlan, isStock } from '@/shared/storage/validators';
 import { isRecord } from '@/shared/typeguards';
 import { Note } from '@/shared/ui/Note';
-import { useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type Dispatch,
+  type ReactNode,
+  type SetStateAction,
+} from 'react';
 import { KitchenContext, kitchenKey } from './kitchen';
 
 interface KitchenData {
@@ -23,7 +30,12 @@ interface KitchenData {
   checked: ShoppingChecks;
 }
 
-const emptyKitchen = (): KitchenData => ({ stock: {}, prefs: defaultPrefs, plan: null, checked: {} });
+const emptyKitchen = (): KitchenData => ({
+  stock: {},
+  prefs: defaultPrefs,
+  plan: null,
+  checked: {},
+});
 
 function isKitchenData(value: unknown): value is KitchenData {
   return (
@@ -35,7 +47,13 @@ function isKitchenData(value: unknown): value is KitchenData {
   );
 }
 
-function LocalKitchenProvider({ user, children }: { user: { email: string; demo?: boolean } | null; children: ReactNode }) {
+function LocalKitchenProvider({
+  user,
+  children,
+}: {
+  user: { email: string; demo?: boolean } | null;
+  children: ReactNode;
+}) {
   const key = (name: string) => kitchenKey(user?.email ?? 'guest', name);
   const stock = useSaved<Stock>(key('stock'), user?.demo ? demoStock : {}, isStock);
   const prefs = useSaved(key('prefs'), defaultPrefs, isPrefs);
@@ -61,8 +79,8 @@ function LocalKitchenProvider({ user, children }: { user: { email: string; demo?
     >
       {failed && (
         <Note warning>
-          Perubahan demo belum tersimpan di peramban. Data masih tersedia selama halaman ini terbuka.
-          Periksa izin atau ruang penyimpanan sebelum memuat ulang.
+          Perubahan demo belum tersimpan di peramban. Data masih tersedia selama halaman ini
+          terbuka. Periksa izin atau ruang penyimpanan sebelum memuat ulang.
         </Note>
       )}
       {children}
@@ -71,8 +89,9 @@ function LocalKitchenProvider({ user, children }: { user: { email: string; demo?
 }
 
 function RemoteKitchenProvider({ children }: { children: ReactNode }) {
-  const [kitchen, setKitchen] = useState<KitchenData>(emptyKitchen);
-  const current = useRef(kitchen);
+  // revision 0 = data as loaded from the server; every local change bumps it and triggers a save.
+  const [state, setState] = useState({ kitchen: emptyKitchen(), revision: 0 });
+  const kitchen = state.kitchen;
   const writes = useRef(Promise.resolve());
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [saveFailed, setSaveFailed] = useState(false);
@@ -88,8 +107,7 @@ function RemoteKitchenProvider({ children }: { children: ReactNode }) {
         const value: unknown = await api('/api/v1/me/kitchen');
         if (!isKitchenData(value)) throw new Error('Data dapur dari server tidak valid.');
         if (active) {
-          current.current = value;
-          setKitchen(value);
+          setState({ kitchen: value, revision: 0 });
           setStatus('ready');
         }
       } catch {
@@ -103,7 +121,9 @@ function RemoteKitchenProvider({ children }: { children: ReactNode }) {
     };
   }, [attempt]);
 
-  const save = (value: KitchenData) => {
+  useEffect(() => {
+    if (state.revision === 0) return;
+    const value = state.kitchen;
     writes.current = writes.current
       .catch(() => undefined)
       .then(() => api('/api/v1/me/kitchen', { method: 'PUT', body: value }))
@@ -113,26 +133,36 @@ function RemoteKitchenProvider({ children }: { children: ReactNode }) {
       .catch(() => {
         if (mounted.current) setSaveFailed(true);
       });
-  };
+  }, [state]);
 
-  const update = <K extends keyof KitchenData>(field: K): Dispatch<SetStateAction<KitchenData[K]>> =>
-    (next) => {
-      const previous = current.current[field];
-      const value = typeof next === 'function'
-        ? (next as (value: KitchenData[K]) => KitchenData[K])(previous)
-        : next;
-      const updated = { ...current.current, [field]: value };
-      current.current = updated;
-      setKitchen(updated);
-      save(updated);
-    };
+  const update =
+    <K extends keyof KitchenData>(field: K): Dispatch<SetStateAction<KitchenData[K]>> =>
+    (next) =>
+      setState((previous) => {
+        const value =
+          typeof next === 'function'
+            ? (next as (value: KitchenData[K]) => KitchenData[K])(previous.kitchen[field])
+            : next;
+        return {
+          kitchen: { ...previous.kitchen, [field]: value },
+          revision: previous.revision + 1,
+        };
+      });
 
-  if (status === 'loading') return <p className="loading" role="status">Memuat dapur akun…</p>;
+  if (status === 'loading')
+    return (
+      <p className="loading" role="status">
+        Memuat dapur akun…
+      </p>
+    );
   if (status === 'error')
     return (
       <Note warning>
         Data dapur belum dapat dimuat. Periksa koneksi backend lalu{' '}
-        <button className="text-link" onClick={() => setAttempt((value) => value + 1)}>coba lagi</button>.
+        <button className="text-link" onClick={() => setAttempt((value) => value + 1)}>
+          coba lagi
+        </button>
+        .
       </Note>
     );
 
@@ -149,7 +179,11 @@ function RemoteKitchenProvider({ children }: { children: ReactNode }) {
         setChecked: update('checked'),
       }}
     >
-      {saveFailed && <Note warning>Perubahan dapur belum tersimpan di server. Coba ubah kembali setelah koneksi pulih.</Note>}
+      {saveFailed && (
+        <Note warning>
+          Perubahan dapur belum tersimpan di server. Coba ubah kembali setelah koneksi pulih.
+        </Note>
+      )}
       {children}
     </KitchenContext>
   );

@@ -33,8 +33,6 @@ async function start() {
 }
 
 void start().catch((error: unknown) => {
-  process.stderr.write(
-    `${error instanceof Error ? error.message : 'Assistant startup failed.'}\n`,
-  );
+  process.stderr.write(`${error instanceof Error ? error.message : 'Assistant startup failed.'}\n`);
   process.exitCode = 1;
 });

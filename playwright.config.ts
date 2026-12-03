@@ -1,5 +1,8 @@
 import { defineConfig } from '@playwright/test';
 
+// Override when port 8000 is taken by another local service.
+const apiPort = process.env.E2E_API_PORT ?? '8000';
+
 export default defineConfig({
   testDir: './tests/e2e',
   fullyParallel: false,
@@ -8,7 +11,8 @@ export default defineConfig({
   reporter: 'list',
   use: {
     baseURL: 'http://127.0.0.1:4189',
-    channel: 'msedge',
+    // E2E_CHANNEL=chromium uses Playwright's bundled browser when Edge is not installed.
+    channel: process.env.E2E_CHANNEL || 'msedge',
     headless: true,
     screenshot: 'only-on-failure',
     trace: 'retain-on-failure',
@@ -22,21 +26,21 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: 'pnpm backend:dev',
-      url: 'http://127.0.0.1:8000/api/v1/catalog',
+      command: `pnpm db:migrate && pnpm db:seed && python -m uvicorn backend.main:app --host 127.0.0.1 --port ${apiPort}`,
+      url: `http://127.0.0.1:${apiPort}/api/v1/catalog`,
       reuseExistingServer: !process.env.CI,
       env: {
         APP_ENV: 'test',
         DATABASE_URL: 'sqlite:///./panganbantu-e2e.sqlite',
         JWT_SECRET: 'e2e-only-secret-at-least-32-characters-long',
-        API_PORT: '8000',
+        API_PORT: apiPort,
       },
     },
     {
       command: 'pnpm exec vite preview --host 127.0.0.1 --port 4189 --strictPort',
       url: 'http://127.0.0.1:4189',
       reuseExistingServer: !process.env.CI,
-      env: { API_PORT: '8000' },
+      env: { API_PORT: apiPort },
     },
   ],
 });

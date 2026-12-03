@@ -1,3 +1,5 @@
+import json
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, func, select
@@ -125,10 +127,11 @@ def test_kitchen_rejects_invalid_stock_preferences_checks_and_plan(client):
     base = valid_kitchen()
 
     for stock in ({'unknown': 1}, {'beras': -1}, {'telur': 0.5}, {'beras': float('nan')}):
+        # Send raw JSON: httpx refuses to serialize NaN itself, but browsers or other clients may send it.
         response = api.put(
             '/api/v1/me/kitchen',
-            headers=headers,
-            json={**base, 'stock': stock},
+            headers={**headers, 'Content-Type': 'application/json'},
+            content=json.dumps({**base, 'stock': stock}),
         )
         assert response.status_code == 422
 

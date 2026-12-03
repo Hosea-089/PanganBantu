@@ -39,10 +39,14 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<T>
       }
     }
     const message =
-      typeof payload === 'object' && payload !== null && 'detail' in payload &&
+      typeof payload === 'object' &&
+      payload !== null &&
+      'detail' in payload &&
       typeof payload.detail === 'string'
         ? payload.detail
-        : typeof payload === 'object' && payload !== null && 'error' in payload &&
+        : typeof payload === 'object' &&
+            payload !== null &&
+            'error' in payload &&
             typeof payload.error === 'string'
           ? payload.error
           : 'Permintaan belum dapat diproses. Coba lagi.';

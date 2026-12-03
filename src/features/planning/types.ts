@@ -43,7 +43,6 @@ export interface Catalog {
   slots: string[];
 }
 
-
 export interface Recipe {
   id: string;
   name: string;

@@ -92,9 +92,7 @@ export function AuthForm({ register }: { register: boolean }) {
         {register ? 'Sudah punya akun?' : 'Belum punya akun?'}{' '}
         <a href={register ? '#/masuk' : '#/daftar'}>{register ? 'Masuk' : 'Daftar gratis'}</a>
       </div>
-      <Note>
-        Akun terdaftar disimpan di backend. Mode demo memakai data lokal peramban.
-      </Note>
+      <Note>Akun terdaftar disimpan di backend. Mode demo memakai data lokal peramban.</Note>
     </form>
   );
 }
